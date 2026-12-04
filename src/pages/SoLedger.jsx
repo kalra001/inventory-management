@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 
@@ -64,11 +65,12 @@ export default function SoLedger() {
 
   async function loadPos() {
     // only POs whose SO number has arrived — this page works by SO number only
-    const { data } = await supabase
+    const { data } = await fetchAll(() => supabase
       .from('purchase_orders')
       .select('po_id, po_number, so_number')
       .not('so_number', 'is', null)
       .order('so_number')
+      .order('po_id'))
     setPos(data ?? [])
   }
 
@@ -86,12 +88,12 @@ export default function SoLedger() {
 
     const poItemIds = itemsRes.data.map((i) => i.po_item_id)
     const receiptsRes = poItemIds.length
-      ? await supabase
+      ? await fetchAll(() => supabase
           .from('receipts')
           .select('receipt_id, date, packets, vehicle, challan_no, remarks, po_item_id, products(product_id, variety, packet_weight), profiles(name)')
           .in('po_item_id', poItemIds)
           .order('date', { ascending: true })
-          .order('receipt_id', { ascending: true })
+          .order('receipt_id', { ascending: true }))
       : { data: [], error: null }
 
     setLoading(false)

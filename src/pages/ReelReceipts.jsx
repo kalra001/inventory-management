@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr } from '../lib/csv'
 
@@ -144,13 +145,13 @@ export default function ReelReceipts() {
     }
 
     setReportBusy(true)
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('reel_receipts')
       .select('reel_number, quality, gsm, size_cm, size_in, gross_weight, kanta_weight, net_weight, cutting_name, date, remarks, profiles(name)')
       .gte('date', reportFrom)
       .lte('date', reportTo)
       .order('date', { ascending: true })
-      .order('reel_id', { ascending: true })
+      .order('reel_id', { ascending: true }))
     setReportBusy(false)
 
     if (error) {

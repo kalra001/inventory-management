@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -113,24 +114,25 @@ export default function PurchaseOrders() {
   }, [poForm.order_placed_date, editingPoId])
 
   async function loadProducts() {
-    const { data } = await supabase.from('products').select('product_id, variety, active').order('variety')
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 
   async function loadPos() {
-    const { data } = await supabase
+    const { data } = await fetchAll(() => supabase
       .from('purchase_orders')
       .select('po_id, po_number, so_number, order_placed_date, so_date, company, source, ship_to, remarks')
-      .order('po_id', { ascending: false })
+      .order('po_id', { ascending: false }))
     setPos(data ?? [])
   }
 
   async function loadStatus() {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('po_item_status')
       .select('*')
       .order('so_number', { ascending: true })
       .order('product_id', { ascending: true })
+      .order('po_item_id', { ascending: true }))
     if (error) setError(error.message)
     else setStatusRows(data)
   }

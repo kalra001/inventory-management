@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -169,7 +170,7 @@ export default function ReelDispatches() {
   }, [])
 
   async function loadReelStock() {
-    const { data, error } = await supabase.from('reel_stock').select('*').order('reel_number')
+    const { data, error } = await fetchAll(() => supabase.from('reel_stock').select('*').order('reel_number'))
     if (error) setError(error.message)
     else setReelStock(data ?? [])
   }
@@ -434,13 +435,13 @@ export default function ReelDispatches() {
     }
 
     setReportBusy(true)
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('reel_dispatches')
       .select(DISPATCH_SELECT)
       .gte('date', reportFrom)
       .lte('date', reportTo)
       .order('date', { ascending: true })
-      .order('reel_dispatch_id', { ascending: true })
+      .order('reel_dispatch_id', { ascending: true }))
     setReportBusy(false)
 
     if (error) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, GST_PRESETS, presetForRate } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -122,35 +123,38 @@ export default function Bills() {
   }, [])
 
   async function loadBills() {
-    const { data } = await supabase.from('bills').select('bill_id, bill_number, bill_date').order('bill_date', { ascending: false })
+    const { data } = await fetchAll(() => supabase.from('bills').select('bill_id, bill_number, bill_date').order('bill_date', { ascending: false }).order('bill_id', { ascending: false }))
     setBills(data ?? [])
   }
 
   async function loadPoItems() {
     // only items on POs whose SO number has arrived — this page works by SO number only
-    const { data } = await supabase
+    const { data } = await fetchAll(() => supabase
       .from('po_item_status')
       .select('po_item_id, po_number, so_number, product_id, variety, nsr_rate, actual_price_per_kg, received_kg, closed')
       .not('so_number', 'is', null)
       .order('so_number')
+      .order('po_item_id'))
     setPoItems(data ?? [])
   }
 
   async function loadItemStatus() {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('bill_item_status')
       .select('*')
       .order('bill_date', { ascending: false })
       .order('bill_number', { ascending: true })
+      .order('bill_item_id', { ascending: true }))
     if (error) setError(error.message)
     else setItemStatusRows(data)
   }
 
   async function loadSummary() {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('bill_summary')
       .select('*')
       .order('bill_date', { ascending: false })
+      .order('bill_id', { ascending: false }))
     if (error) setError(error.message)
     else setSummaryRows(data)
   }
@@ -336,8 +340,8 @@ export default function Bills() {
 
     setReportBusy(true)
     const [itemsRes, summaryRes] = await Promise.all([
-      supabase.from('bill_item_status').select('*').gte('bill_date', reportFrom).lte('bill_date', reportTo).order('bill_number'),
-      supabase.from('bill_summary').select('*').gte('bill_date', reportFrom).lte('bill_date', reportTo).order('bill_number'),
+      fetchAll(() => supabase.from('bill_item_status').select('*').gte('bill_date', reportFrom).lte('bill_date', reportTo).order('bill_number').order('bill_item_id')),
+      fetchAll(() => supabase.from('bill_summary').select('*').gte('bill_date', reportFrom).lte('bill_date', reportTo).order('bill_number').order('bill_id')),
     ])
     setReportBusy(false)
 
@@ -365,10 +369,12 @@ export default function Bills() {
       return
     }
     setTotalsBusy(true)
-    let q = supabase.from('bill_summary').select('*')
-    if (totalsFrom) q = q.gte('bill_date', totalsFrom)
-    if (totalsTo) q = q.lte('bill_date', totalsTo)
-    const { data, error } = await q.order('bill_date', { ascending: true }).order('bill_number', { ascending: true })
+    const { data, error } = await fetchAll(() => {
+      let q = supabase.from('bill_summary').select('*')
+      if (totalsFrom) q = q.gte('bill_date', totalsFrom)
+      if (totalsTo) q = q.lte('bill_date', totalsTo)
+      return q.order('bill_date', { ascending: true }).order('bill_number', { ascending: true }).order('bill_id', { ascending: true })
+    })
     setTotalsBusy(false)
     if (error) { setTotalsError(error.message); return }
     if (!data || data.length === 0) { setTotalsError('No bills in that date range.'); return }

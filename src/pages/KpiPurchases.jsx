@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, daysAgoStr, GST_PRESETS, presetForRate } from '../lib/csv'
 
@@ -117,33 +118,35 @@ export default function KpiPurchases() {
   }, [])
 
   async function loadTraders() {
-    const { data } = await supabase.from('traders').select('trader_id, name, active').order('name')
+    const { data } = await fetchAll(() => supabase.from('traders').select('trader_id, name, active').order('name').order('trader_id'))
     setTraders(data ?? [])
   }
 
   async function loadInvoices() {
-    const { data } = await supabase
+    const { data } = await fetchAll(() => supabase
       .from('kpi_invoices')
       .select('invoice_id, invoice_number, invoice_date')
       .order('invoice_date', { ascending: false })
+      .order('invoice_id', { ascending: false }))
     setInvoices(data ?? [])
   }
 
   async function loadItemsStatus() {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('kpi_invoice_items')
       .select('*')
       .order('invoice_id', { ascending: true })
-      .order('item_id', { ascending: true })
+      .order('item_id', { ascending: true }))
     if (error) setError(error.message)
     else setItemsStatus(data)
   }
 
   async function loadChargesStatus() {
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('kpi_invoice_charges')
       .select('*')
       .order('invoice_id', { ascending: true })
+      .order('charge_id', { ascending: true }))
     if (error) setError(error.message)
     else setChargesStatus(data)
   }
@@ -392,12 +395,13 @@ export default function KpiPurchases() {
     }
 
     setReportBusy(true)
-    const summaryRes = await supabase
+    const summaryRes = await fetchAll(() => supabase
       .from('kpi_invoice_summary')
       .select('*')
       .gte('invoice_date', reportFrom)
       .lte('invoice_date', reportTo)
       .order('invoice_date', { ascending: true })
+      .order('invoice_id', { ascending: true }))
 
     if (summaryRes.error) {
       setReportBusy(false)
@@ -413,8 +417,8 @@ export default function KpiPurchases() {
     }
 
     const [itemsRes, chargesRes] = await Promise.all([
-      supabase.from('kpi_invoice_items').select('*').in('invoice_id', invoiceIds).order('invoice_id').order('item_id'),
-      supabase.from('kpi_invoice_charges').select('*').in('invoice_id', invoiceIds).order('invoice_id'),
+      fetchAll(() => supabase.from('kpi_invoice_items').select('*').in('invoice_id', invoiceIds).order('invoice_id').order('item_id')),
+      fetchAll(() => supabase.from('kpi_invoice_charges').select('*').in('invoice_id', invoiceIds).order('invoice_id').order('charge_id')),
     ])
     setReportBusy(false)
 

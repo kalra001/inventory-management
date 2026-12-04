@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 
@@ -45,19 +46,19 @@ export default function PendingByProduct() {
   }, [productId])
 
   async function loadProducts() {
-    const { data } = await supabase.from('products').select('product_id, variety, active').order('variety')
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 
   async function loadForProduct(pid) {
     setLoading(true)
     setError(null)
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('po_item_status')
       .select('po_item_id, so_number, po_number, company, source, ship_to, order_placed_date, ordered_qty_kg, received_kg, balance_kg, closed')
       .eq('product_id', pid)
       .order('order_placed_date', { ascending: true })
-      .order('po_item_id', { ascending: true })
+      .order('po_item_id', { ascending: true }))
     setLoading(false)
     if (error) { setError(error.message); return }
     setRows(data)

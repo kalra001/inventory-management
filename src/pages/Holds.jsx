@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import SearchableSelect from '../components/SearchableSelect'
 import { todayStr, daysAgoStr } from '../lib/csv'
@@ -54,7 +55,7 @@ export default function Holds() {
   }, [form.product_id])
 
   async function loadProducts() {
-    const { data } = await supabase.from('products').select('product_id, variety, active').order('variety')
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 

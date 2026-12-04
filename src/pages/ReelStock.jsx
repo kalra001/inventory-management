@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 
 const REPORT_COLUMNS = [
@@ -33,10 +34,10 @@ export default function ReelStock() {
 
   async function load() {
     setLoading(true)
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('reel_stock')
       .select('*')
-      .order('reel_number', { ascending: true })
+      .order('reel_number', { ascending: true }))
     if (error) setError(error.message)
     else setRows(data)
     setLoading(false)

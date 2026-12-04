@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, daysAgoStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -91,17 +92,18 @@ export default function IncomingStock() {
   }, [form.po_id])
 
   async function loadProducts() {
-    const { data } = await supabase.from('products').select('product_id, variety, active').order('variety')
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 
   async function loadPos() {
     // only POs whose SO number has arrived — consistent with Receipts
-    const { data } = await supabase
+    const { data } = await fetchAll(() => supabase
       .from('purchase_orders')
       .select('po_id, po_number, so_number')
       .not('so_number', 'is', null)
       .order('so_number')
+      .order('po_id'))
     setPos(data ?? [])
   }
 
@@ -224,13 +226,13 @@ export default function IncomingStock() {
     }
 
     setReportBusy(true)
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('incoming_stock')
       .select('incoming_id, packets, expected_date, vehicle, remarks, received, received_date, products(product_id, variety), profiles(name), purchase_order_items(po_id, purchase_orders(so_number))')
       .gte('expected_date', reportFrom)
       .lte('expected_date', reportTo)
       .order('expected_date', { ascending: true })
-      .order('incoming_id', { ascending: true })
+      .order('incoming_id', { ascending: true }))
     setReportBusy(false)
 
     if (error) {

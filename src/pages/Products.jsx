@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import { byVarietyThenGsmSize } from '../lib/csv'
 
@@ -23,7 +24,7 @@ export default function Products() {
   }, [])
 
   async function load() {
-    const { data, error } = await supabase.from('products').select('*')
+    const { data, error } = await fetchAll(() => supabase.from('products').select('*').order('product_id'))
     if (error) setError(error.message)
     else setProducts([...data].sort(byVarietyThenGsmSize((p) => p.variety, (p) => p.gsm, (p) => p.size_cm)))
   }

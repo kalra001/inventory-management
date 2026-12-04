@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 
 export default function Traders() {
@@ -14,7 +15,7 @@ export default function Traders() {
   }, [])
 
   async function load() {
-    const { data, error } = await supabase.from('traders').select('*').order('name')
+    const { data, error } = await fetchAll(() => supabase.from('traders').select('*').order('name').order('trader_id'))
     if (error) setError(error.message)
     else setTraders(data)
   }

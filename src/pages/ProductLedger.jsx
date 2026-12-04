@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 
@@ -52,7 +53,7 @@ export default function ProductLedger() {
   }, [productId])
 
   async function loadProducts() {
-    const { data } = await supabase.from('products').select('product_id, variety, active').order('variety')
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 
@@ -61,18 +62,20 @@ export default function ProductLedger() {
     setError(null)
     const [summaryRes, receiptsRes, dispatchesRes] = await Promise.all([
       supabase.from('stock_summary').select('*').eq('product_id', pid).single(),
-      supabase
+      fetchAll(() => supabase
         .from('receipts')
         .select('receipt_id, date, packets, vehicle, challan_no, remarks, created_at, profiles(name)')
         .eq('product_id', pid)
         .order('date', { ascending: true })
-        .order('created_at', { ascending: true }),
-      supabase
+        .order('created_at', { ascending: true })
+        .order('receipt_id', { ascending: true })),
+      fetchAll(() => supabase
         .from('dispatches')
         .select('dispatch_id, date, packets, vehicle, challan_no, remarks, created_at, profiles(name)')
         .eq('product_id', pid)
         .order('date', { ascending: true })
-        .order('created_at', { ascending: true }),
+        .order('created_at', { ascending: true })
+        .order('dispatch_id', { ascending: true })),
     ])
     setLoading(false)
 

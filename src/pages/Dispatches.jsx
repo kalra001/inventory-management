@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, daysAgoStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -86,7 +87,7 @@ export default function Dispatches() {
   }, [form.product_id])
 
   async function loadProducts() {
-    const { data } = await supabase.from('products').select('product_id, variety, active').order('variety')
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 
@@ -223,13 +224,13 @@ export default function Dispatches() {
     }
 
     setReportBusy(true)
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('dispatches')
       .select('dispatch_id, date, packets, vehicle, challan_no, remarks, products(product_id, variety, gsm, size_cm, size_in, packet_weight), profiles(name)')
       .gte('date', reportFrom)
       .lte('date', reportTo)
       .order('date', { ascending: true })
-      .order('dispatch_id', { ascending: true })
+      .order('dispatch_id', { ascending: true }))
     setReportBusy(false)
 
     if (error) {

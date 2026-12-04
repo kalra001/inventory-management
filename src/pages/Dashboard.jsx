@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { fetchAll } from '../lib/fetchAll'
 import { rowsToCsv, downloadCsv, todayStr, byVarietyThenGsmSize } from '../lib/csv'
 
 const STOCK_COLUMNS = [
@@ -95,11 +96,12 @@ export default function Dashboard() {
 
   async function load() {
     setLoading(true)
-    const { data, error } = await supabase
+    const { data, error } = await fetchAll(() => supabase
       .from('stock_summary')
       .select('*')
       .eq('active', true)
       .order('variety', { ascending: true })
+      .order('product_id', { ascending: true }))
     if (error) setError(error.message)
     else setRows(data)
     setLoading(false)
