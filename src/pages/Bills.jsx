@@ -50,15 +50,15 @@ function matchesCreditNote(r, search) {
   return !q || String(r.credit_note_number ?? '').toLowerCase().includes(q)
 }
 
-// Net Claim minus the credit note amount received so far (0 received if blank).
+// Total Variance (before GST) minus the credit note amount received so far (0 received if blank).
 function creditBalance(r) {
-  return Math.round(((Number(r.net_claim) || 0) - (Number(r.credit_note_amount) || 0)) * 100) / 100
+  return Math.round(((Number(r.total_variance) || 0) - (Number(r.credit_note_amount) || 0)) * 100) / 100
 }
 
 // Same, but uses the amount currently typed in the box (before Save), so it updates as you type.
 function liveBalance(r, draft) {
   const amt = draft && draft.credit_note_amount !== undefined ? draft.credit_note_amount : r.credit_note_amount
-  return creditBalance({ net_claim: r.net_claim, credit_note_amount: amt })
+  return creditBalance({ total_variance: r.total_variance, credit_note_amount: amt })
 }
 
 const BILL_TOTALS_EXPORT_COLUMNS = [
