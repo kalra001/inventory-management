@@ -44,6 +44,12 @@ const BILL_TOTALS_COLUMNS = [
   { label: 'Credit Note Date', value: (r) => r.credit_note_date },
 ]
 
+// Partial, case-insensitive match on the saved Credit Note No. Blank search matches everything.
+function matchesCreditNote(r, search) {
+  const q = search.trim().toLowerCase()
+  return !q || String(r.credit_note_number ?? '').toLowerCase().includes(q)
+}
+
 // Net Claim minus the credit note amount received so far (0 received if blank).
 function creditBalance(r) {
   return Math.round(((Number(r.net_claim) || 0) - (Number(r.credit_note_amount) || 0)) * 100) / 100
@@ -91,6 +97,7 @@ export default function Bills() {
   const [totalsTo, setTotalsTo] = useState('')
   const [totalsBusy, setTotalsBusy] = useState(false)
   const [totalsError, setTotalsError] = useState(null)
+  const [creditSearch, setCreditSearch] = useState('')
 
   const billOptions = useMemo(
     () => bills.map((b) => ({ value: b.bill_id, label: `${b.bill_number} (${b.bill_date})` })),
@@ -103,9 +110,9 @@ export default function Bills() {
   }, [itemStatusRows, viewFrom, viewTo])
 
   const filteredSummaryRows = useMemo(() => {
-    if (!viewFrom && !viewTo) return summaryRows
-    return summaryRows.filter((r) => (!viewFrom || r.bill_date >= viewFrom) && (!viewTo || r.bill_date <= viewTo))
-  }, [summaryRows, viewFrom, viewTo])
+    return summaryRows.filter((r) =>
+      (!viewFrom || r.bill_date >= viewFrom) && (!viewTo || r.bill_date <= viewTo) && matchesCreditNote(r, creditSearch))
+  }, [summaryRows, viewFrom, viewTo, creditSearch])
 
   const poItemOptions = useMemo(
     () => poItems.map((i) => ({
@@ -377,9 +384,13 @@ export default function Bills() {
     })
     setTotalsBusy(false)
     if (error) { setTotalsError(error.message); return }
-    if (!data || data.length === 0) { setTotalsError('No bills in that date range.'); return }
+    const rows = (data ?? []).filter((r) => matchesCreditNote(r, creditSearch))
+    if (rows.length === 0) {
+      setTotalsError(creditSearch.trim() ? 'No bills match that Credit Note No. in that date range.' : 'No bills in that date range.')
+      return
+    }
     const name = `bill-totals-${totalsFrom || 'start'}-to-${totalsTo || 'latest'}.csv`
-    downloadCsv(name, rowsToCsv(data, BILL_TOTALS_EXPORT_COLUMNS))
+    downloadCsv(name, rowsToCsv(rows, BILL_TOTALS_EXPORT_COLUMNS))
   }
 
   return (
@@ -544,6 +555,13 @@ export default function Bills() {
       </form>
       <p className="hint">Downloads these bill totals (settled and unsettled), sorted by bill date. Leave dates blank to download everything.</p>
       {totalsError && <p className="error">{totalsError}</p>}
+      <form className="inline-form" onSubmit={(e) => e.preventDefault()}>
+        <label>
+          Search Credit Note No.
+          <input value={creditSearch} onChange={(e) => setCreditSearch(e.target.value)} placeholder="Type credit note number…" />
+        </label>
+        {creditSearch && <button type="button" onClick={() => setCreditSearch('')}>Clear</button>}
+      </form>
       <div className="table-scroll">
         <table>
           <thead>
@@ -589,7 +607,7 @@ export default function Bills() {
               )
             })}
             {filteredSummaryRows.length === 0 && (
-              <tr><td colSpan={13}>{viewFrom || viewTo ? 'No bills in that date range.' : 'No bills yet.'}</td></tr>
+              <tr><td colSpan={13}>{creditSearch.trim() ? 'No bills match that Credit Note No.' : viewFrom || viewTo ? 'No bills in that date range.' : 'No bills yet.'}</td></tr>
             )}
           </tbody>
         </table>
