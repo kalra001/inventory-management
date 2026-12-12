@@ -327,7 +327,7 @@ export default function IncomingStock() {
         />
       </div>
       <div className="table-scroll">
-        <table>
+        <table className="compact-table">
           <thead>
             <tr>
               <th>Product</th><th>Packets</th><th>Expected Date</th><th>Vehicle</th><th>SO Number</th><th>Remarks</th><th>Edited By</th><th></th><th></th><th></th>
@@ -345,7 +345,7 @@ export default function IncomingStock() {
                 <td>{r.profiles?.name}</td>
                 <td><button type="button" onClick={() => startEdit(r)}>Edit</button></td>
                 <td><button type="button" onClick={() => handleReceive(r)}>Receive</button></td>
-                <td>{isAdmin && <button type="button" onClick={() => deleteIncoming(r.incoming_id)}>Delete</button>}</td>
+                <td>{isAdmin && <button type="button" className="danger" onClick={() => deleteIncoming(r.incoming_id)}>Delete</button>}</td>
               </tr>
             ))}
             {filteredPending.length === 0 && (
@@ -357,7 +357,7 @@ export default function IncomingStock() {
 
       <h2>Recently received (last 24 hours)</h2>
       <div className="table-scroll">
-        <table>
+        <table className="compact-table">
           <thead>
             <tr>
               <th>Product</th><th>Packets</th><th>Expected Date</th><th>Received Date</th><th>Edited By</th>

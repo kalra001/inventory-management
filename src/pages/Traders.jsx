@@ -80,7 +80,7 @@ export default function Traders() {
                 <td>{t.name}</td>
                 <td>{t.active ? 'Yes' : 'No'}</td>
                 <td><button type="button" onClick={() => toggleActive(t)}>{t.active ? 'Archive' : 'Unarchive'}</button></td>
-                <td>{isAdmin && <button type="button" onClick={() => handleDelete(t.trader_id)}>Delete</button>}</td>
+                <td>{isAdmin && <button type="button" className="danger" onClick={() => handleDelete(t.trader_id)}>Delete</button>}</td>
               </tr>
             ))}
             {traders.length === 0 && (

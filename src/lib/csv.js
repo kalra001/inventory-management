@@ -24,6 +24,13 @@ export function downloadCsv(filename, csvContent) {
   URL.revokeObjectURL(url)
 }
 
+// packets x packet weight, rounded to 2 decimals so floating-point noise like
+// 6 x 15.7 = 94.19999999999999 never reaches the screen or a CSV.
+// Display only: the database values themselves are exact and untouched.
+export function kgOf(packets, weight) {
+  return Math.round(Number(packets) * Number(weight) * 100) / 100
+}
+
 export function addMonths(dateStr, months) {
   const d = new Date(dateStr)
   d.setMonth(d.getMonth() + months)

@@ -1,4 +1,6 @@
+import { useRef } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { useAlignNumbers } from './hooks/useAlignNumbers'
 import ProtectedRoute from './components/ProtectedRoute'
 import NavBar from './components/NavBar'
 import Login from './pages/Login'
@@ -15,16 +17,19 @@ import Traders from './pages/Traders'
 import Products from './pages/Products'
 import ProductLedger from './pages/ProductLedger'
 import SoLedger from './pages/SoLedger'
+import ProductMovement from './pages/ProductMovement'
 import ReelStock from './pages/ReelStock'
 import ReelReceipts from './pages/ReelReceipts'
 import ReelDispatches from './pages/ReelDispatches'
 
 function Layout({ children }) {
+  const mainRef = useRef(null)
+  useAlignNumbers(mainRef)
   return (
-    <>
+    <div className="app-shell">
       <NavBar />
-      <main>{children}</main>
-    </>
+      <main ref={mainRef}>{children}</main>
+    </div>
   )
 }
 
@@ -45,6 +50,7 @@ export default function App() {
         <Route path="/traders" element={<ProtectedRoute><Layout><Traders /></Layout></ProtectedRoute>} />
         <Route path="/products" element={<ProtectedRoute><Layout><Products /></Layout></ProtectedRoute>} />
         <Route path="/product-ledger" element={<ProtectedRoute><Layout><ProductLedger /></Layout></ProtectedRoute>} />
+        <Route path="/product-movement" element={<ProtectedRoute><Layout><ProductMovement /></Layout></ProtectedRoute>} />
         <Route path="/so-ledger" element={<ProtectedRoute><Layout><SoLedger /></Layout></ProtectedRoute>} />
         <Route path="/reel-stock" element={<ProtectedRoute><Layout><ReelStock /></Layout></ProtectedRoute>} />
         <Route path="/reel-receipts" element={<ProtectedRoute><Layout><ReelReceipts /></Layout></ProtectedRoute>} />

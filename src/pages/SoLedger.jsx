@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
-import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
+import { rowsToCsv, downloadCsv, todayStr, kgOf } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 
 const ITEM_COLUMNS = [
@@ -111,7 +111,7 @@ export default function SoLedger() {
       product_id: r.products?.product_id,
       variety: r.products?.variety,
       packets: r.packets,
-      quantity_kg: r.products?.packet_weight != null ? r.packets * r.products.packet_weight : '',
+      quantity_kg: r.products?.packet_weight != null ? kgOf(r.packets, r.products.packet_weight) : '',
       vehicle: r.vehicle,
       challan_no: r.challan_no,
       remarks: r.remarks,

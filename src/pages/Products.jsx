@@ -143,7 +143,7 @@ export default function Products() {
                 <td>{p.active ? 'Yes' : 'No'}</td>
                 <td><button type="button" onClick={() => startEdit(p)}>Edit</button></td>
                 <td><button type="button" onClick={() => toggleActive(p)}>{p.active ? 'Archive' : 'Unarchive'}</button></td>
-                <td>{isAdmin && <button type="button" onClick={() => handleDelete(p.product_id)}>Delete</button>}</td>
+                <td>{isAdmin && <button type="button" className="danger" onClick={() => handleDelete(p.product_id)}>Delete</button>}</td>
               </tr>
             ))}
           </tbody>

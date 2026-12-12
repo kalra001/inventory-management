@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
 import { useAuth } from '../hooks/useAuth'
-import { rowsToCsv, downloadCsv, addMonths, todayStr } from '../lib/csv'
+import { rowsToCsv, downloadCsv, addMonths, todayStr, kgOf } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 
 const emptyForm = { product_id: '', date: todayStr(), packets: '', vehicle: '', challan_no: '', remarks: '', po_id: '', po_item_id: '' }
@@ -18,7 +18,7 @@ const REPORT_COLUMNS = [
   { label: 'Size (in)', value: (r) => r.products?.size_in },
   { label: 'Packet Weight', value: (r) => r.products?.packet_weight },
   { label: 'Packets', value: (r) => r.packets },
-  { label: 'Quantity (kg)', value: (r) => (r.products?.packet_weight != null ? r.packets * r.products.packet_weight : '') },
+  { label: 'Quantity (kg)', value: (r) => (r.products?.packet_weight != null ? kgOf(r.packets, r.products.packet_weight) : '') },
   { label: 'Vehicle', value: (r) => r.vehicle },
   { label: 'Challan No', value: (r) => r.challan_no },
   { label: 'Remarks', value: (r) => r.remarks },
@@ -346,7 +346,7 @@ export default function Receipts() {
 
       <h2>Recent receipts</h2>
       <div className="table-scroll">
-        <table className="card-table">
+        <table className="card-table compact-table">
           <thead>
             <tr>
               <th>SO Number</th><th>Date</th><th>Product</th><th>Size (cm)</th><th>Size (in)</th><th>Packet Wt</th><th>Packets</th><th>Quantity (kg)</th><th>Vehicle</th><th>Challan No</th><th>Remarks</th><th>Edited By</th><th></th><th></th>
@@ -362,13 +362,13 @@ export default function Receipts() {
                 <td data-label="Size (in)">{r.products?.size_in}</td>
                 <td data-label="Packet Wt">{r.products?.packet_weight}</td>
                 <td data-label="Packets">{r.packets}</td>
-                <td data-label="Quantity (kg)">{r.products?.packet_weight != null ? r.packets * r.products.packet_weight : ''}</td>
+                <td data-label="Quantity (kg)">{r.products?.packet_weight != null ? kgOf(r.packets, r.products.packet_weight) : ''}</td>
                 <td data-label="Vehicle">{r.vehicle}</td>
                 <td data-label="Challan No">{r.challan_no}</td>
                 <td data-label="Remarks">{r.remarks}</td>
                 <td data-label="Edited By">{r.profiles?.name}</td>
                 <td><button type="button" onClick={() => startEdit(r)}>Edit</button></td>
-                <td>{isAdmin && <button type="button" onClick={() => deleteReceipt(r.receipt_id)}>Delete</button>}</td>
+                <td>{isAdmin && <button type="button" className="danger" onClick={() => deleteReceipt(r.receipt_id)}>Delete</button>}</td>
               </tr>
             ))}
           </tbody>

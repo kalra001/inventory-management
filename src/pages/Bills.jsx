@@ -531,7 +531,7 @@ export default function Bills() {
                 <td>{r.item_gst_amount}</td>
                 <td className={r.variance_including_gst !== 0 ? 'low-stock' : ''}>{r.variance_including_gst}</td>
                 <td><button type="button" onClick={() => startEditItem(r)}>Edit</button></td>
-                <td>{isAdmin && <button type="button" onClick={() => deleteBillItem(r.bill_item_id)}>Delete</button>}</td>
+                <td>{isAdmin && <button type="button" className="danger" onClick={() => deleteBillItem(r.bill_item_id)}>Delete</button>}</td>
               </tr>
             ))}
             {filteredItemRows.length === 0 && (
@@ -602,7 +602,7 @@ export default function Bills() {
                 <td><input type="date" value={creditDrafts[r.bill_id]?.credit_note_date ?? r.credit_note_date ?? ''} onChange={(e) => updateCreditDraft(r.bill_id, 'credit_note_date', e.target.value)} /></td>
                 <td><button type="button" onClick={() => saveCreditNote(r)}>Save</button></td>
                 <td><button type="button" onClick={() => toggleSettled(r)}>{r.settled ? 'Reopen' : 'Settle'}</button></td>
-                <td>{isAdmin && <button type="button" onClick={() => deleteBill(r.bill_id, r.bill_number)}>Delete</button>}</td>
+                <td>{isAdmin && <button type="button" className="danger" onClick={() => deleteBill(r.bill_id, r.bill_number)}>Delete</button>}</td>
               </tr>
               )
             })}

@@ -38,7 +38,7 @@ function matchesSearch(row, q) {
 function StockTable({ rows, emptyMessage }) {
   return (
     <div className="table-scroll">
-      <table className="card-table">
+      <table className="card-table fit-table">
         <thead>
           <tr>
             <th>Product ID</th>
