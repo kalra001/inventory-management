@@ -7,7 +7,8 @@ const NAV_GROUPS = [
   {
     label: 'Stock',
     links: [
-      { to: '/', label: 'Stock', end: true },
+      { to: '/', label: 'Home', end: true },
+      { to: '/stock', label: 'Stock' },
       { to: '/holds', label: 'Holds' },
       { to: '/product-ledger', label: 'Product Ledger' },
       { to: '/product-movement', label: 'Product Movement' },

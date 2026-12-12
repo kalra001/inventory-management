@@ -4,6 +4,7 @@ import { useAlignNumbers } from './hooks/useAlignNumbers'
 import ProtectedRoute from './components/ProtectedRoute'
 import NavBar from './components/NavBar'
 import Login from './pages/Login'
+import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
 import Receipts from './pages/Receipts'
 import IncomingStock from './pages/IncomingStock'
@@ -39,7 +40,8 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/" element={<ProtectedRoute><Layout><Dashboard /></Layout></ProtectedRoute>} />
+        <Route path="/" element={<ProtectedRoute><Layout><Home /></Layout></ProtectedRoute>} />
+        <Route path="/stock" element={<ProtectedRoute><Layout><Dashboard /></Layout></ProtectedRoute>} />
         <Route path="/receipts" element={<ProtectedRoute><Layout><Receipts /></Layout></ProtectedRoute>} />
         <Route path="/incoming-stock" element={<ProtectedRoute><Layout><IncomingStock /></Layout></ProtectedRoute>} />
         <Route path="/dispatches" element={<ProtectedRoute><Layout><Dispatches /></Layout></ProtectedRoute>} />
