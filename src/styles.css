@@ -649,7 +649,7 @@ td[data-wrap], th[data-wrap] {
 .stat-value.bad { color: var(--bad); }
 .stat-value.good { color: var(--good); }
 .stat-sub { font-size: var(--fs-xs); color: var(--text-muted); }
-.home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 12px; margin-bottom: 0.5rem; }
+.home-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 12px; margin-bottom: 0.5rem; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); padding: 0.75rem 1rem 0.9rem; min-width: 0; }
 .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; margin-bottom: 0.4rem; }
 .panel-head h3 { margin: 0; font-size: 0.95rem; }
@@ -661,6 +661,11 @@ td[data-wrap], th[data-wrap] {
 .mini-table td { padding: 0.35rem 0.5rem; white-space: normal; }
 .mini-table tbody tr:nth-child(even) td, .mini-table tbody tr:hover td { background: transparent; }
 .mini-table.date-first td:first-child { white-space: nowrap; }
+.mini-table.items-table td:first-child { min-width: 8.5rem; }
+@media (max-width: 640px) {
+  .mini-table th, .mini-table td { padding-left: 0.3rem; padding-right: 0.3rem; }
+  .mini-table.items-table td:first-child { min-width: 6.2rem; }
+}
 .bar-chart.tight { margin: 0.25rem 0 0; }
 .bar-chart.tight .bar-row { grid-template-columns: minmax(120px, 1.3fr) minmax(60px, 1fr) 72px; gap: 8px; }
 .bar-chart.tight .bar-label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

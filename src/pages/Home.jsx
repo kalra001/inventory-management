@@ -248,8 +248,8 @@ export default function Home() {
           <h2>Needs attention</h2>
           <div className="home-grid">
             <Panel title="Items to order (top 5)" to="/order-planner" linkLabel="Order Planner">
-              <table className="mini-table">
-                <thead><tr><th>Item</th><th>Available (kg)</th><th>Coming (kg)</th><th>Order (kg)</th></tr></thead>
+              <table className="mini-table items-table">
+                <thead><tr><th>Item</th><th>Avail. kg</th><th>Coming kg</th><th>Order kg</th></tr></thead>
                 <tbody>
                   {view.toOrder.slice(0, LIST_LIMIT).map((r) => (
                     <tr key={r.key}>
