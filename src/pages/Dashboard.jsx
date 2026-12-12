@@ -29,10 +29,15 @@ function queryVariants(q) {
   return [q]
 }
 
+// every word typed must match somewhere on the row (product ID, variety, GSM or size),
+// in any order — so "Endura 28*40" or "290 easyfold" works. A size like 28*40 also
+// finds it stored the other way round (40*28).
 function matchesSearch(row, q) {
-  const haystacks = [row.product_id, row.variety, row.size_cm, row.size_in]
-    .map((v) => v?.toLowerCase() ?? '')
-  return queryVariants(q).some((variant) => haystacks.some((h) => h.includes(variant)))
+  const haystacks = [row.product_id, row.variety, row.gsm, row.size_cm, row.size_in]
+    .map((v) => (v === null || v === undefined ? '' : String(v).toLowerCase()))
+  return q.split(/\s+/).filter(Boolean).every((token) =>
+    queryVariants(token).some((variant) => haystacks.some((h) => h.includes(variant)))
+  )
 }
 
 function StockTable({ rows, emptyMessage }) {
@@ -131,7 +136,7 @@ export default function Dashboard() {
         <h1>Current Stock</h1>
         <input
           className="search-box"
-          placeholder="Search product ID or variety…"
+          placeholder="Search e.g. Endura 28*40 290…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />

@@ -24,6 +24,7 @@ const NAV_GROUPS = [
   {
     label: 'Purchasing',
     links: [
+      { to: '/order-planner', label: 'Order Planner' },
       { to: '/purchase-orders', label: 'Purchase Orders' },
       { to: '/pending-by-product', label: 'Pending by Product' },
       { to: '/kpi-purchases', label: 'KPI Purchases' },

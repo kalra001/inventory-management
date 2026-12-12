@@ -18,6 +18,7 @@ import Products from './pages/Products'
 import ProductLedger from './pages/ProductLedger'
 import SoLedger from './pages/SoLedger'
 import ProductMovement from './pages/ProductMovement'
+import OrderPlanner from './pages/OrderPlanner'
 import ReelStock from './pages/ReelStock'
 import ReelReceipts from './pages/ReelReceipts'
 import ReelDispatches from './pages/ReelDispatches'
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="/products" element={<ProtectedRoute><Layout><Products /></Layout></ProtectedRoute>} />
         <Route path="/product-ledger" element={<ProtectedRoute><Layout><ProductLedger /></Layout></ProtectedRoute>} />
         <Route path="/product-movement" element={<ProtectedRoute><Layout><ProductMovement /></Layout></ProtectedRoute>} />
+        <Route path="/order-planner" element={<ProtectedRoute><Layout><OrderPlanner /></Layout></ProtectedRoute>} />
         <Route path="/so-ledger" element={<ProtectedRoute><Layout><SoLedger /></Layout></ProtectedRoute>} />
         <Route path="/reel-stock" element={<ProtectedRoute><Layout><ReelStock /></Layout></ProtectedRoute>} />
         <Route path="/reel-receipts" element={<ProtectedRoute><Layout><ReelReceipts /></Layout></ProtectedRoute>} />
