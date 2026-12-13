@@ -1,12 +1,25 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
 import RefreshBar from '../components/RefreshBar'
+import OrderList from '../components/OrderList'
+import { roundUp100, buildOrderRows, downloadOrderXlsx, ORDER_LIST_KEY } from '../lib/orderSheet'
 import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr, daysAgoStr } from '../lib/csv'
 import { STANDARD_SIZES_IN, FAMILIES, sizeKey, buildPlannerRows } from '../lib/orderPlan'
 
 const SALES_WINDOWS = [30, 90, 180]
+
+// the order list survives leaving the page (e.g. to check a PO) and a reload, until it is cleared
+function loadSavedLines() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(ORDER_LIST_KEY) ?? '[]')
+    return Array.isArray(saved) ? saved.filter((l) => l && l.id && l.groupKey && l.productId) : []
+  } catch {
+    return []
+  }
+}
 
 const fmt = (n) => Math.round(n).toLocaleString('en-IN')
 
@@ -52,6 +65,18 @@ export default function OrderPlanner() {
   const [refreshing, setRefreshing] = useState(false)
   const [refreshFailed, setRefreshFailed] = useState(false)
   const [updatedAt, setUpdatedAt] = useState(null)
+  const navigate = useNavigate()
+  const [lines, setLines] = useState(loadSavedLines)
+  const [downloading, setDownloading] = useState(false)
+  const [listMessage, setListMessage] = useState(null)
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(ORDER_LIST_KEY, JSON.stringify(lines))
+    } catch {
+      /* storage blocked: the list just won't survive a reload */
+    }
+  }, [lines])
 
   useEffect(() => {
     load()
@@ -168,6 +193,83 @@ export default function OrderPlanner() {
     })
   }
 
+  // ---- order list ----
+  const stockById = useMemo(() => new Map(stock.map((s) => [s.product_id, s])), [stock])
+  const memberIndex = useMemo(() => {
+    const m = new Map()
+    for (const g of rows) for (const member of g.members) m.set(member.product_id, { group: g, member })
+    return m
+  }, [rows])
+  const selectedKeys = useMemo(() => new Set(lines.map((l) => l.groupKey)), [lines])
+
+  // quantities always go to the mill in 100 kg steps, rounded up
+  const orderLines = useMemo(
+    () => lines.map((l) => ({ ...l, kg: roundUp100(l.kg) })).filter((l) => l.kg > 0),
+    [lines]
+  )
+  const orderTotalKg = orderLines.reduce((a, l) => a + l.kg, 0)
+
+  // the cm size that sells most is the sensible default for an item
+  const defaultProduct = (g) => [...g.members].sort((a, b) => b.soldKg - a.soldKg)[0].product_id
+  const startKg = (g) => String(roundUp100(Math.max(g.suggestedKg, 1)))
+  const newLine = (g, productId = defaultProduct(g), kg = startKg(g)) => ({
+    id: `${g.key}#${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+    groupKey: g.key,
+    productId,
+    kg,
+  })
+
+  function toggleRow(g) {
+    setLines((ls) => (ls.some((l) => l.groupKey === g.key) ? ls.filter((l) => l.groupKey !== g.key) : [...ls, newLine(g)]))
+    setListMessage(null)
+  }
+
+  function selectAllToOrder() {
+    setLines((ls) => {
+      const have = new Set(ls.map((l) => l.groupKey))
+      return [...ls, ...visible.filter((r) => r.status === 'order' && !have.has(r.key)).map((r) => newLine(r))]
+    })
+  }
+
+  const updateLine = (id, patch) => setLines((ls) => ls.map((l) => (l.id === id ? { ...l, ...patch } : l)))
+  const removeLine = (id) => setLines((ls) => ls.filter((l) => l.id !== id))
+
+  function splitLine(groupKey) {
+    const g = rows.find((r) => r.key === groupKey)
+    if (!g) return
+    setLines((ls) => {
+      const used = new Set(ls.filter((l) => l.groupKey === groupKey).map((l) => l.productId))
+      const next = g.members.find((m) => !used.has(m.product_id)) ?? g.members[0]
+      const at = ls.map((l) => l.groupKey).lastIndexOf(groupKey) + 1
+      return [...ls.slice(0, at), newLine(g, next.product_id, ''), ...ls.slice(at)]
+    })
+  }
+
+  function clearList() {
+    if (lines.length === 0 || window.confirm('Clear the whole order list?')) {
+      setLines([])
+      setListMessage(null)
+    }
+  }
+
+  async function downloadList() {
+    setDownloading(true)
+    setListMessage(null)
+    try {
+      await downloadOrderXlsx(buildOrderRows(orderLines, stockById), todayStr())
+    } catch (e) {
+      setListMessage(`Could not create the Excel file: ${e.message}`)
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  // opens Purchase Orders with these items filled in; nothing is saved until you save the PO there
+  function createDraftPo() {
+    const items = buildOrderRows(orderLines, stockById).map((r) => ({ product_id: r.productId, ordered_qty_kg: r.kg }))
+    navigate('/purchase-orders', { state: { fromPlanner: items } })
+  }
+
   return (
     <div className="page">
       <div className="page-header">
@@ -229,6 +331,9 @@ export default function OrderPlanner() {
           <input type="checkbox" checked={onlyToOrder} onChange={(e) => setOnlyToOrder(e.target.checked)} />
           Only items to order
         </label>
+        <button type="button" onClick={selectAllToOrder} disabled={toOrderCount === 0}>
+          Select all that need ordering ({toOrderCount})
+        </button>
         <label className="check">
           <input type="checkbox" checked={showOther} onChange={(e) => setShowOther(e.target.checked)} />
           Include other sizes / varieties
@@ -250,6 +355,7 @@ export default function OrderPlanner() {
             <table className="card-table compact-table planner-table">
               <thead>
                 <tr>
+                  <th className="col-check"><span className="sr-only">Select</span></th>
                   <th>Item</th>
                   <th>Available after Hold (kg)</th>
                   <th>In Transit (kg)</th>
@@ -266,7 +372,15 @@ export default function OrderPlanner() {
                   const open = expanded.has(r.key)
                   return (
                     <Fragment key={r.key}>
-                      <tr className={`planner-row status-${r.status}`}>
+                      <tr className={`planner-row status-${r.status}${selectedKeys.has(r.key) ? ' selected' : ''}`}>
+                        <td data-label="Select" className="col-check">
+                          <input
+                            type="checkbox"
+                            checked={selectedKeys.has(r.key)}
+                            onChange={() => toggleRow(r)}
+                            aria-label={`Add ${r.family} ${r.gsm ?? ''} ${r.sizeIn} to the order list`}
+                          />
+                        </td>
                         <td data-label="Item">
                           <button type="button" className="row-toggle" onClick={() => toggle(r.key)} aria-expanded={open}>
                             <span className="row-caret">{open ? '▾' : '▸'}</span>
@@ -287,7 +401,7 @@ export default function OrderPlanner() {
                       </tr>
                       {open && (
                         <tr className="planner-detail">
-                          <td colSpan={9}>
+                          <td colSpan={10}>
                             <div className="planner-detail-body">
                               <p className="hint">
                                 Sold {fmt(r.avgMonthlyKg * (salesDays / 30))} kg in the last {salesDays} days
@@ -374,15 +488,44 @@ export default function OrderPlanner() {
                   )
                 })}
                 {visible.length === 0 && (
-                  <tr><td colSpan={9}>No items match.</td></tr>
+                  <tr><td colSpan={10}>No items match.</td></tr>
                 )}
               </tbody>
             </table>
           </div>
+          <OrderList
+            lines={lines}
+            groups={rows}
+            memberIndex={memberIndex}
+            validCount={orderLines.length}
+            totalKg={orderTotalKg}
+            busy={downloading}
+            message={listMessage}
+            onChange={updateLine}
+            onRemove={removeLine}
+            onSplit={splitLine}
+            onClear={clearList}
+            onDownload={downloadList}
+            onCreatePo={createDraftPo}
+          />
+
           <p className="hint">
             Standard sizes (inches): {STANDARD_SIZES_IN.join(', ')} — in Endura, Ultima and Easyfold. Other sizes are made to order, so they are hidden unless you tick "Include other sizes / varieties".
           </p>
         </>
+      )}
+
+      {lines.length > 0 && (
+        <div className="order-bar">
+          <span><strong>{orderLines.length}</strong> in the order list · {fmt(orderTotalKg)} kg</span>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => document.getElementById('order-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            Review order list
+          </button>
+        </div>
       )}
     </div>
   )

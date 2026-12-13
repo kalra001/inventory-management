@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
 import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
+import { ORDER_LIST_KEY } from '../lib/orderSheet'
 import SearchableSelect from '../components/SearchableSelect'
 
 const COMPANIES = ['Kalra Paper Impex', 'Reliable Papers']
@@ -83,6 +85,22 @@ export default function PurchaseOrders() {
   const [poNumberPreview, setPoNumberPreview] = useState(null)
   const [error, setError] = useState(null)
   const [submitting, setSubmitting] = useState(false)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [prefillNote, setPrefillNote] = useState(null)
+  const [fromPlanner, setFromPlanner] = useState(false)
+
+  // arriving from the Order Planner: fill the new-PO item rows; nothing is saved until Save PO
+  useEffect(() => {
+    const items = location.state?.fromPlanner
+    if (items?.length) {
+      setItemRows(items.map((i) => ({ ...emptyItemRow, product_id: i.product_id, ordered_qty_kg: String(i.ordered_qty_kg) })))
+      setFromPlanner(true)
+      setPrefillNote(`${items.length} item${items.length === 1 ? '' : 's'} filled in from the Order Planner. Choose the company, mill unit and ship-to, add the rates, then click Create Purchase Order. Nothing is saved until you do.`)
+      navigate(location.pathname, { replace: true, state: null })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state])
 
   const productOptions = useMemo(
     () => products.map((p) => ({
@@ -245,6 +263,18 @@ export default function PurchaseOrders() {
     setItemRows([{ ...emptyItemRow }])
     loadPos()
     loadStatus()
+
+    // this PO came from the Order Planner's list: it is ordered now, so empty that list
+    // (only after a fully successful save; a failed save returned above and keeps the list)
+    if (fromPlanner) {
+      try {
+        sessionStorage.removeItem(ORDER_LIST_KEY)
+      } catch {
+        /* storage blocked: nothing to clear */
+      }
+      setFromPlanner(false)
+    }
+    setPrefillNote(null)
   }
 
   function startEditItem(r) {
@@ -335,6 +365,7 @@ export default function PurchaseOrders() {
       <h1>Purchase Orders</h1>
 
       <h2>{editingPoId ? 'Edit Purchase Order' : 'Create Purchase Order'}</h2>
+      {prefillNote && !editingPoId && <p className="prefill-note">{prefillNote}</p>}
       <form className="stack-form" onSubmit={handleSavePO}>
         <label>
           PO Number

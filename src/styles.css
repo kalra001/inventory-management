@@ -624,7 +624,7 @@ td[data-wrap], th[data-wrap] {
 .row-toggle strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .row-toggle small { display: block; color: var(--text-muted); font-size: var(--fs-xs); }
 .row-caret { color: var(--text-muted); width: 0.9rem; flex-shrink: 0; }
-.planner-row td:first-child { min-width: 12rem; }
+.planner-row td:nth-child(2) { min-width: 12rem; }
 .planner-detail td { background: var(--row-alt) !important; white-space: normal; }
 .planner-detail-body { padding: 0.25rem 0.25rem 0.5rem; }
 .sub-table { font-size: var(--fs-sm); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin: 0.25rem 0 0.5rem; }
@@ -708,3 +708,27 @@ td[data-wrap], th[data-wrap] {
 }
 .update-banner button { height: 2rem; background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
 .update-banner button:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }
+
+/* ---- order list (Order Planner) ---- */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.col-check { width: 2.2rem; text-align: center; }
+.col-check input { width: 1.05rem; height: 1.05rem; cursor: pointer; }
+.planner-row.selected td { background: var(--brand-soft) !important; }
+.order-list { margin-top: 1.5rem; scroll-margin-top: 1rem; }
+.order-list-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.order-list-note { display: block; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 400; }
+.order-list select { max-width: 18rem; }
+.qty-input { width: 8rem; text-align: right; }
+.qty-input.invalid { border-color: var(--bad); }
+.order-line-actions { display: flex; gap: 0.4rem; justify-content: flex-end; }
+.order-bar {
+  position: sticky; bottom: 0.75rem; z-index: 30; margin-top: 1rem;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
+  padding: 0.6rem 0.9rem; border-radius: var(--radius-lg);
+  background: var(--side-bg); color: #fff; box-shadow: var(--shadow-md);
+}
+.prefill-note { background: var(--brand-soft); border: 1px solid var(--brand); color: var(--text); border-radius: var(--radius); padding: 0.55rem 0.8rem; font-size: var(--fs-sm); }
+@media (max-width: 640px) {
+  .order-list select, .qty-input { max-width: none; width: 100%; }
+  .order-line-actions { justify-content: flex-start; }
+}
