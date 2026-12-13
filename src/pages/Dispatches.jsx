@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, daysAgoStr, kgOf } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -56,6 +57,11 @@ export default function Dispatches() {
     loadRecent()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadProducts()
+    loadRecent(true)
+  })
+
   useEffect(() => {
     if (location.state?.fromHoldId) {
       setForm((f) => ({
@@ -91,7 +97,7 @@ export default function Dispatches() {
     setProducts(data ?? [])
   }
 
-  async function loadRecent() {
+  async function loadRecent(silent = false) {
     const cutoffStr = daysAgoStr(5)
     const { data, error } = await supabase
       .from('dispatches')
@@ -99,7 +105,7 @@ export default function Dispatches() {
       .gte('date', cutoffStr)
       .order('date', { ascending: false })
       .order('dispatch_id', { ascending: false })
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setRecent(data)
   }
 

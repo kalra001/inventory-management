@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr } from '../lib/csv'
 
@@ -57,13 +58,15 @@ export default function ReelReceipts() {
     loadRecent()
   }, [])
 
-  async function loadRecent() {
+  useRefreshOnReturn(() => loadRecent(true))
+
+  async function loadRecent(silent = false) {
     const { data, error } = await supabase
       .from('reel_receipts')
       .select('reel_id, reel_number, quality, gsm, size_cm, size_in, gross_weight, kanta_weight, net_weight, cutting_name, date, remarks, profiles(name)')
       .order('reel_id', { ascending: false })
       .limit(25)
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setRecent(data)
   }
 

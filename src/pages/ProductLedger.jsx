@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 
@@ -42,6 +43,11 @@ export default function ProductLedger() {
     loadProducts()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadProducts()
+    if (productId) loadForProduct(productId, true)
+  })
+
   useEffect(() => {
     if (!productId) {
       setSummary(null)
@@ -57,9 +63,11 @@ export default function ProductLedger() {
     setProducts(data ?? [])
   }
 
-  async function loadForProduct(pid) {
-    setLoading(true)
-    setError(null)
+  async function loadForProduct(pid, silent = false) {
+    if (!silent) {
+      setLoading(true)
+      setError(null)
+    }
     const [summaryRes, receiptsRes, dispatchesRes] = await Promise.all([
       supabase.from('stock_summary').select('*').eq('product_id', pid).single(),
       fetchAll(() => supabase
@@ -79,9 +87,9 @@ export default function ProductLedger() {
     ])
     setLoading(false)
 
-    if (summaryRes.error) { setError(summaryRes.error.message); return }
-    if (receiptsRes.error) { setError(receiptsRes.error.message); return }
-    if (dispatchesRes.error) { setError(dispatchesRes.error.message); return }
+    if (summaryRes.error) { if (!silent) setError(summaryRes.error.message); return }
+    if (receiptsRes.error) { if (!silent) setError(receiptsRes.error.message); return }
+    if (dispatchesRes.error) { if (!silent) setError(dispatchesRes.error.message); return }
 
     setSummary(summaryRes.data)
     setRawReceipts(receiptsRes.data ?? [])

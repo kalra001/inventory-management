@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -169,13 +170,18 @@ export default function ReelDispatches() {
     loadRecent()
   }, [])
 
-  async function loadReelStock() {
+  useRefreshOnReturn(() => {
+    loadReelStock(true)
+    loadRecent(true)
+  })
+
+  async function loadReelStock(silent = false) {
     const { data, error } = await fetchAll(() => supabase.from('reel_stock').select('*').order('reel_number'))
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setReelStock(data ?? [])
   }
 
-  async function attachDispatchStatus(dispatches) {
+  async function attachDispatchStatus(dispatches, silent = false) {
     if (dispatches.length === 0) return dispatches
     const ids = dispatches.map((d) => d.reel_dispatch_id)
     const { data, error } = await supabase
@@ -183,24 +189,24 @@ export default function ReelDispatches() {
       .select('reel_dispatch_id, material_diff')
       .in('reel_dispatch_id', ids)
     if (error) {
-      setError(error.message)
+      if (!silent) setError(error.message)
       return dispatches
     }
     const statusById = new Map(data.map((s) => [s.reel_dispatch_id, s]))
     return dispatches.map((d) => ({ ...d, reel_dispatch_status: statusById.get(d.reel_dispatch_id) }))
   }
 
-  async function loadRecent() {
+  async function loadRecent(silent = false) {
     const { data, error } = await supabase
       .from('reel_dispatches')
       .select(DISPATCH_SELECT)
       .order('reel_dispatch_id', { ascending: false })
       .limit(25)
     if (error) {
-      setError(error.message)
+      if (!silent) setError(error.message)
       return
     }
-    setRecent(await attachDispatchStatus(data))
+    setRecent(await attachDispatchStatus(data, silent))
   }
 
   function updateField(field, value) {

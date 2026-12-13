@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { useAlignNumbers } from './hooks/useAlignNumbers'
+import UpdateBanner from './components/UpdateBanner'
 import ProtectedRoute from './components/ProtectedRoute'
 import NavBar from './components/NavBar'
 import Login from './pages/Login'
@@ -38,6 +39,7 @@ function Layout({ children }) {
 export default function App() {
   return (
     <BrowserRouter>
+      <UpdateBanner />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<ProtectedRoute><Layout><Home /></Layout></ProtectedRoute>} />

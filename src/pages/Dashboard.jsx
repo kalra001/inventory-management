@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import RefreshBar from '../components/RefreshBar'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr, byVarietyThenGsmSize } from '../lib/csv'
 
 const STOCK_COLUMNS = [
@@ -94,21 +96,36 @@ export default function Dashboard() {
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
   const [showOutOfStock, setShowOutOfStock] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState(null)
 
   useEffect(() => {
     load()
   }, [])
 
-  async function load() {
-    setLoading(true)
+  useRefreshOnReturn(() => load(true))
+
+  // silent = a background refresh: no loading screen, and a failure keeps the old data on screen
+  async function load(silent = false) {
+    if (silent) setRefreshing(true)
+    else setLoading(true)
     const { data, error } = await fetchAll(() => supabase
       .from('stock_summary')
       .select('*')
       .eq('active', true)
       .order('variety', { ascending: true })
       .order('product_id', { ascending: true }))
-    if (error) setError(error.message)
-    else setRows(data)
+    if (error) {
+      if (silent) setRefreshFailed(true)
+      else setError(error.message)
+    } else {
+      setRows(data)
+      setError(null)
+      setRefreshFailed(false)
+      setUpdatedAt(new Date())
+    }
+    setRefreshing(false)
     setLoading(false)
   }
 
@@ -141,6 +158,7 @@ export default function Dashboard() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <button type="button" onClick={handleDownload} disabled={inStockRows.length === 0}>Download CSV</button>
+        <RefreshBar updatedAt={updatedAt} onRefresh={() => load(true)} refreshing={refreshing} failed={refreshFailed} />
       </div>
 
       {loading && <p>Loading…</p>}

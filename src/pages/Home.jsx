@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import RefreshBar from '../components/RefreshBar'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { todayStr, daysAgoStr } from '../lib/csv'
 import { buildPlannerRows } from '../lib/orderPlan'
 import StockChat from '../components/StockChat'
@@ -52,13 +54,20 @@ export default function Home() {
   const [holds, setHolds] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState(null)
 
   useEffect(() => {
     load()
   }, [])
 
-  async function load() {
-    setLoading(true)
+  useRefreshOnReturn(() => load(true))
+
+  // silent = a background refresh: no loading screen, and a failure keeps the old data on screen
+  async function load(silent = false) {
+    if (silent) setRefreshing(true)
+    else setLoading(true)
     const results = await Promise.all([
       fetchAll(() => supabase.from('stock_summary').select('*').eq('active', true).order('product_id', { ascending: true })),
       fetchAll(() => supabase.from('dispatches').select('dispatch_id, product_id, date, packets').gte('date', daysAgoStr(SALES_DAYS)).order('dispatch_id', { ascending: true })),
@@ -72,8 +81,13 @@ export default function Home() {
       fetchAll(() => supabase.from('holds').select('hold_id, product_id, packets, held_by, held_date').eq('released', false).order('hold_id', { ascending: true })),
     ])
     const err = results.find((r) => r.error)?.error
-    if (err) setError(err.message)
-    else {
+    if (err) {
+      if (silent) setRefreshFailed(true)
+      else setError(err.message)
+    } else {
+      setError(null)
+      setRefreshFailed(false)
+      setUpdatedAt(new Date())
       setStock(results[0].data)
       setDispatches(results[1].data)
       setReceipts(results[2].data)
@@ -81,6 +95,7 @@ export default function Home() {
       setIncoming(results[4].data)
       setHolds(results[5].data)
     }
+    setRefreshing(false)
     setLoading(false)
   }
 
@@ -153,7 +168,7 @@ export default function Home() {
     <div className="page">
       <div className="page-header">
         <h1>Home</h1>
-        <span className="hint">As of {view.today}</span>
+        <RefreshBar updatedAt={updatedAt} onRefresh={() => load(true)} refreshing={refreshing} failed={refreshFailed} />
       </div>
 
       {loading && <p>Loading…</p>}

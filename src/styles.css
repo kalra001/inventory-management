@@ -695,3 +695,16 @@ td[data-wrap], th[data-wrap] {
 .chat-chip:hover:not(:disabled) { background: var(--brand-soft); border-color: var(--brand); }
 .chat-input-row { display: flex; gap: 0.5rem; padding: 0.7rem; border-top: 1px solid var(--border); background: var(--surface); }
 .chat-input-row input { flex: 1; min-width: 0; }
+
+/* ---- refresh bar + new-version banner ---- */
+.refresh-bar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+.refresh-bar .hint, .refresh-bar .error { font-size: var(--fs-sm); margin: 0; }
+.refresh-btn { height: 1.9rem; padding: 0 0.7rem; font-size: var(--fs-sm); }
+.update-banner {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 100;
+  display: flex; align-items: center; gap: 0.9rem; max-width: calc(100vw - 1.5rem);
+  padding: 0.6rem 0.8rem 0.6rem 1rem; border-radius: var(--radius-lg);
+  background: var(--side-bg); color: #fff; box-shadow: var(--shadow-md); font-size: var(--fs-base);
+}
+.update-banner button { height: 2rem; background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+.update-banner button:hover:not(:disabled) { background: var(--brand-hover); border-color: var(--brand-hover); }

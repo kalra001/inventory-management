@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 
@@ -37,6 +38,11 @@ export default function PendingByProduct() {
     loadProducts()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadProducts()
+    if (productId) loadForProduct(productId, true)
+  })
+
   useEffect(() => {
     if (!productId) {
       setRows([])
@@ -50,9 +56,11 @@ export default function PendingByProduct() {
     setProducts(data ?? [])
   }
 
-  async function loadForProduct(pid) {
-    setLoading(true)
-    setError(null)
+  async function loadForProduct(pid, silent = false) {
+    if (!silent) {
+      setLoading(true)
+      setError(null)
+    }
     const { data, error } = await fetchAll(() => supabase
       .from('po_item_status')
       .select('po_item_id, so_number, po_number, company, source, ship_to, order_placed_date, ordered_qty_kg, received_kg, balance_kg, closed')
@@ -60,7 +68,7 @@ export default function PendingByProduct() {
       .order('order_placed_date', { ascending: true })
       .order('po_item_id', { ascending: true }))
     setLoading(false)
-    if (error) { setError(error.message); return }
+    if (error) { if (!silent) setError(error.message); return }
     setRows(data)
   }
 

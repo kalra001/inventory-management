@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, kgOf } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -73,6 +74,12 @@ export default function Receipts() {
     loadRecent()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadProducts()
+    loadPos()
+    loadRecent(true)
+  })
+
   useEffect(() => {
     if (location.state?.fromIncomingId) {
       setForm((f) => ({
@@ -117,13 +124,13 @@ export default function Receipts() {
     setPos(data ?? [])
   }
 
-  async function loadRecent() {
+  async function loadRecent(silent = false) {
     const { data, error } = await supabase
       .from('receipts')
       .select('receipt_id, date, packets, vehicle, challan_no, remarks, product_id, po_item_id, products(product_id, variety, size_cm, size_in, packet_weight), profiles(name), purchase_order_items(po_id, purchase_orders(so_number))')
       .order('receipt_id', { ascending: false })
       .limit(25)
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setRecent(data)
   }
 

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import RefreshBar from '../components/RefreshBar'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr, daysAgoStr, kgOf } from '../lib/csv'
 
 const PERIOD_OPTIONS = [30, 90, 180, 365]
@@ -129,13 +131,20 @@ export default function ProductMovement() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [period, setPeriod] = useState(90)
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState(null)
 
   useEffect(() => {
     load()
   }, [])
 
-  async function load() {
-    setLoading(true)
+  useRefreshOnReturn(() => load(true))
+
+  // silent = a background refresh: no loading screen, and a failure keeps the old data on screen
+  async function load(silent = false) {
+    if (silent) setRefreshing(true)
+    else setLoading(true)
     const [stockRes, dispRes] = await Promise.all([
       fetchAll(() => supabase
         .from('stock_summary')
@@ -148,11 +157,17 @@ export default function ProductMovement() {
         .order('dispatch_id', { ascending: true })),
     ])
     const err = stockRes.error || dispRes.error
-    if (err) setError(err.message)
-    else {
+    if (err) {
+      if (silent) setRefreshFailed(true)
+      else setError(err.message)
+    } else {
       setStock(stockRes.data)
       setDispatches(dispRes.data)
+      setError(null)
+      setRefreshFailed(false)
+      setUpdatedAt(new Date())
     }
+    setRefreshing(false)
     setLoading(false)
   }
 
@@ -205,6 +220,7 @@ export default function ProductMovement() {
     <div className="page">
       <div className="page-header">
         <h1>Product Movement</h1>
+        <RefreshBar updatedAt={updatedAt} onRefresh={() => load(true)} refreshing={refreshing} failed={refreshFailed} />
       </div>
 
       {loading && <p>Loading…</p>}

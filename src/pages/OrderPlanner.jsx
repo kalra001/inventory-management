@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import RefreshBar from '../components/RefreshBar'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr, daysAgoStr } from '../lib/csv'
 import { STANDARD_SIZES_IN, FAMILIES, sizeKey, buildPlannerRows } from '../lib/orderPlan'
 
@@ -47,6 +49,9 @@ export default function OrderPlanner() {
   const [onlyToOrder, setOnlyToOrder] = useState(false)
   const [showOther, setShowOther] = useState(false)
   const [expanded, setExpanded] = useState(() => new Set())
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState(null)
 
   useEffect(() => {
     load()
@@ -57,8 +62,10 @@ export default function OrderPlanner() {
     loadDispatches()
   }, [salesDays])
 
-  async function load() {
-    setLoading(true)
+  // silent = a background refresh: no loading screen, and a failure keeps the old data on screen.
+  // Both loaders report whether they succeeded.
+  async function load(silent = false) {
+    if (!silent) setLoading(true)
     const [stockRes, poRes, incRes] = await Promise.all([
       fetchAll(() => supabase
         .from('stock_summary')
@@ -77,24 +84,43 @@ export default function OrderPlanner() {
         .order('incoming_id', { ascending: true })),
     ])
     const err = stockRes.error || poRes.error || incRes.error
-    if (err) setError(err.message)
-    else {
-      setStock(stockRes.data)
-      setPoItems(poRes.data)
-      setIncoming(incRes.data)
-    }
     setLoading(false)
+    if (err) {
+      if (!silent) setError(err.message)
+      return false
+    }
+    setStock(stockRes.data)
+    setPoItems(poRes.data)
+    setIncoming(incRes.data)
+    setError(null)
+    if (!silent) setUpdatedAt(new Date())
+    return true
   }
 
-  async function loadDispatches() {
+  async function loadDispatches(silent = false) {
     const { data, error: err } = await fetchAll(() => supabase
       .from('dispatches')
       .select('dispatch_id, product_id, packets')
       .gte('date', daysAgoStr(salesDays))
       .order('dispatch_id', { ascending: true }))
-    if (err) setError(err.message)
-    else setDispatches(data)
+    if (err) {
+      if (!silent) setError(err.message)
+      return false
+    }
+    setDispatches(data)
+    return true
   }
+
+  async function refreshAll() {
+    setRefreshing(true)
+    const results = await Promise.all([load(true), loadDispatches(true)])
+    const ok = results.every(Boolean)
+    setRefreshFailed(!ok)
+    if (ok) setUpdatedAt(new Date())
+    setRefreshing(false)
+  }
+
+  useRefreshOnReturn(refreshAll)
 
   // one row per variety + GSM + inch size. Products that differ only in cm size are
   // combined, so you can see at a glance whether that item exists and what is coming.
@@ -159,6 +185,7 @@ export default function OrderPlanner() {
         >
           Download CSV
         </button>
+        <RefreshBar updatedAt={updatedAt} onRefresh={refreshAll} refreshing={refreshing} failed={refreshFailed} />
       </div>
 
       <p className="hint">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import SearchableSelect from '../components/SearchableSelect'
 import { todayStr, daysAgoStr } from '../lib/csv'
@@ -41,6 +42,12 @@ export default function Holds() {
     loadReleased()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadProducts()
+    loadHolds(true)
+    loadReleased(true)
+  })
+
   useEffect(() => {
     if (!form.product_id) {
       setAvailable(null)
@@ -59,18 +66,18 @@ export default function Holds() {
     setProducts(data ?? [])
   }
 
-  async function loadHolds() {
+  async function loadHolds(silent = false) {
     const { data, error } = await supabase
       .from('holds')
       .select('hold_id, packets, held_by, held_date, note, released, product_id, products(product_id, variety), placed_by:profiles!edited_by(name)')
       .eq('released', false)
       .order('held_date', { ascending: false })
       .order('hold_id', { ascending: false })
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setHolds(data)
   }
 
-  async function loadReleased() {
+  async function loadReleased(silent = false) {
     const cutoffStr = daysAgoStr(1)
 
     const { data, error } = await supabase
@@ -80,7 +87,7 @@ export default function Holds() {
       .gte('released_date', cutoffStr)
       .order('released_date', { ascending: false })
       .order('hold_id', { ascending: false })
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setReleased(data)
   }
 

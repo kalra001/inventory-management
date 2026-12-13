@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, daysAgoStr, GST_PRESETS, presetForRate } from '../lib/csv'
 
@@ -117,6 +118,14 @@ export default function KpiPurchases() {
     loadSummary()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadTraders()
+    loadInvoices()
+    loadItemsStatus(true)
+    loadChargesStatus(true)
+    loadSummary(true)
+  })
+
   async function loadTraders() {
     const { data } = await fetchAll(() => supabase.from('traders').select('trader_id, name, active').order('name').order('trader_id'))
     setTraders(data ?? [])
@@ -131,27 +140,27 @@ export default function KpiPurchases() {
     setInvoices(data ?? [])
   }
 
-  async function loadItemsStatus() {
+  async function loadItemsStatus(silent = false) {
     const { data, error } = await fetchAll(() => supabase
       .from('kpi_invoice_items')
       .select('*')
       .order('invoice_id', { ascending: true })
       .order('item_id', { ascending: true }))
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setItemsStatus(data)
   }
 
-  async function loadChargesStatus() {
+  async function loadChargesStatus(silent = false) {
     const { data, error } = await fetchAll(() => supabase
       .from('kpi_invoice_charges')
       .select('*')
       .order('invoice_id', { ascending: true })
       .order('charge_id', { ascending: true }))
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setChargesStatus(data)
   }
 
-  async function loadSummary() {
+  async function loadSummary(silent = false) {
     const cutoffStr = daysAgoStr(2)
 
     const { data, error } = await supabase
@@ -159,7 +168,7 @@ export default function KpiPurchases() {
       .select('*')
       .gte('invoice_date', cutoffStr)
       .order('invoice_date', { ascending: false })
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setSummaryRows(data)
   }
 

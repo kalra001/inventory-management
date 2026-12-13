@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr, kgOf } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 
@@ -53,6 +54,11 @@ export default function SoLedger() {
     loadPos()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadPos()
+    if (poId) loadForPo(poId, true)
+  })
+
   useEffect(() => {
     if (!poId) {
       setPo(null)
@@ -74,17 +80,19 @@ export default function SoLedger() {
     setPos(data ?? [])
   }
 
-  async function loadForPo(id) {
-    setLoading(true)
-    setError(null)
+  async function loadForPo(id, silent = false) {
+    if (!silent) {
+      setLoading(true)
+      setError(null)
+    }
 
     const [poRes, itemsRes] = await Promise.all([
       supabase.from('purchase_orders').select('*').eq('po_id', id).single(),
       supabase.from('po_item_status').select('*').eq('po_id', id).order('product_id'),
     ])
 
-    if (poRes.error) { setLoading(false); setError(poRes.error.message); return }
-    if (itemsRes.error) { setLoading(false); setError(itemsRes.error.message); return }
+    if (poRes.error) { setLoading(false); if (!silent) setError(poRes.error.message); return }
+    if (itemsRes.error) { setLoading(false); if (!silent) setError(itemsRes.error.message); return }
 
     const poItemIds = itemsRes.data.map((i) => i.po_item_id)
     const receiptsRes = poItemIds.length
@@ -97,7 +105,7 @@ export default function SoLedger() {
       : { data: [], error: null }
 
     setLoading(false)
-    if (receiptsRes.error) { setError(receiptsRes.error.message); return }
+    if (receiptsRes.error) { if (!silent) setError(receiptsRes.error.message); return }
 
     setPo(poRes.data)
     setItems(itemsRes.data)

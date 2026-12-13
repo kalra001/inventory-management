@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 
 export default function Traders() {
@@ -14,9 +15,11 @@ export default function Traders() {
     load()
   }, [])
 
-  async function load() {
+  useRefreshOnReturn(() => load(true))
+
+  async function load(silent = false) {
     const { data, error } = await fetchAll(() => supabase.from('traders').select('*').order('name').order('trader_id'))
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setTraders(data)
   }
 

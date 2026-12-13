@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import RefreshBar from '../components/RefreshBar'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 
 const REPORT_COLUMNS = [
@@ -27,19 +29,34 @@ export default function ReelStock() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
+  const [updatedAt, setUpdatedAt] = useState(null)
 
   useEffect(() => {
     load()
   }, [])
 
-  async function load() {
-    setLoading(true)
+  useRefreshOnReturn(() => load(true))
+
+  // silent = a background refresh: no loading screen, and a failure keeps the old data on screen
+  async function load(silent = false) {
+    if (silent) setRefreshing(true)
+    else setLoading(true)
     const { data, error } = await fetchAll(() => supabase
       .from('reel_stock')
       .select('*')
       .order('reel_number', { ascending: true }))
-    if (error) setError(error.message)
-    else setRows(data)
+    if (error) {
+      if (silent) setRefreshFailed(true)
+      else setError(error.message)
+    } else {
+      setRows(data)
+      setError(null)
+      setRefreshFailed(false)
+      setUpdatedAt(new Date())
+    }
+    setRefreshing(false)
     setLoading(false)
   }
 
@@ -63,6 +80,7 @@ export default function ReelStock() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <button type="button" onClick={handleDownload} disabled={filtered.length === 0}>Download CSV</button>
+        <RefreshBar updatedAt={updatedAt} onRefresh={() => load(true)} refreshing={refreshing} failed={refreshFailed} />
       </div>
 
       {loading && <p>Loading…</p>}

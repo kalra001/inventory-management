@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -102,6 +103,12 @@ export default function PurchaseOrders() {
     loadStatus()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadProducts()
+    loadPos()
+    loadStatus(true)
+  })
+
   // preview-only — the real number is assigned atomically when the PO is
   // actually saved, so this can in rare cases be off by one if someone
   // else creates a PO in the same financial year at the same moment
@@ -126,14 +133,14 @@ export default function PurchaseOrders() {
     setPos(data ?? [])
   }
 
-  async function loadStatus() {
+  async function loadStatus(silent = false) {
     const { data, error } = await fetchAll(() => supabase
       .from('po_item_status')
       .select('*')
       .order('so_number', { ascending: true })
       .order('product_id', { ascending: true })
       .order('po_item_id', { ascending: true }))
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setStatusRows(data)
   }
 

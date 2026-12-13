@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, daysAgoStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -79,6 +80,13 @@ export default function IncomingStock() {
     loadReceivedRecent()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadProducts()
+    loadPos()
+    loadPending(true)
+    loadReceivedRecent(true)
+  })
+
   useEffect(() => {
     if (!hasPo) {
       setPoItems([])
@@ -107,18 +115,18 @@ export default function IncomingStock() {
     setPos(data ?? [])
   }
 
-  async function loadPending() {
+  async function loadPending(silent = false) {
     const { data, error } = await supabase
       .from('incoming_stock')
       .select('incoming_id, product_id, packets, expected_date, vehicle, remarks, po_item_id, products(product_id, variety, packet_weight), profiles(name), purchase_order_items(po_id, purchase_orders(so_number))')
       .eq('received', false)
       .order('expected_date', { ascending: true })
       .order('incoming_id', { ascending: true })
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setPending(data)
   }
 
-  async function loadReceivedRecent() {
+  async function loadReceivedRecent(silent = false) {
     const cutoffStr = daysAgoStr(1)
     const { data, error } = await supabase
       .from('incoming_stock')
@@ -127,7 +135,7 @@ export default function IncomingStock() {
       .gte('received_date', cutoffStr)
       .order('received_date', { ascending: false })
       .order('incoming_id', { ascending: false })
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setReceivedRecent(data)
   }
 

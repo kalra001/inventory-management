@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
+import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, GST_PRESETS, presetForRate } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
@@ -129,6 +130,13 @@ export default function Bills() {
     loadSummary()
   }, [])
 
+  useRefreshOnReturn(() => {
+    loadBills()
+    loadPoItems()
+    loadItemStatus(true)
+    loadSummary(true)
+  })
+
   async function loadBills() {
     const { data } = await fetchAll(() => supabase.from('bills').select('bill_id, bill_number, bill_date').order('bill_date', { ascending: false }).order('bill_id', { ascending: false }))
     setBills(data ?? [])
@@ -145,24 +153,24 @@ export default function Bills() {
     setPoItems(data ?? [])
   }
 
-  async function loadItemStatus() {
+  async function loadItemStatus(silent = false) {
     const { data, error } = await fetchAll(() => supabase
       .from('bill_item_status')
       .select('*')
       .order('bill_date', { ascending: false })
       .order('bill_number', { ascending: true })
       .order('bill_item_id', { ascending: true }))
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setItemStatusRows(data)
   }
 
-  async function loadSummary() {
+  async function loadSummary(silent = false) {
     const { data, error } = await fetchAll(() => supabase
       .from('bill_summary')
       .select('*')
       .order('bill_date', { ascending: false })
       .order('bill_id', { ascending: false }))
-    if (error) setError(error.message)
+    if (error) { if (!silent) setError(error.message) }
     else setSummaryRows(data)
   }
 
