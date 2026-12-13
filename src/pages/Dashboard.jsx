@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
 import RefreshBar from '../components/RefreshBar'
 import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
+import { sizeMatchesInches } from '../lib/sizeMatch'
 import { rowsToCsv, downloadCsv, todayStr, byVarietyThenGsmSize } from '../lib/csv'
 
 const STOCK_COLUMNS = [
@@ -33,12 +34,14 @@ function queryVariants(q) {
 
 // every word typed must match somewhere on the row (product ID, variety, GSM or size),
 // in any order — so "Endura 28*40" or "290 easyfold" works. A size like 28*40 also
-// finds it stored the other way round (40*28).
+// finds it stored the other way round (40*28), and sizes within 0.5 inch of it.
 function matchesSearch(row, q) {
   const haystacks = [row.product_id, row.variety, row.gsm, row.size_cm, row.size_in]
     .map((v) => (v === null || v === undefined ? '' : String(v).toLowerCase()))
   return q.split(/\s+/).filter(Boolean).every((token) =>
     queryVariants(token).some((variant) => haystacks.some((h) => h.includes(variant)))
+    // an inch size also matches sizes a little off it: 26*38 finds 26.1*38 (within 0.5 in)
+    || sizeMatchesInches(token, row.size_in)
   )
 }
 

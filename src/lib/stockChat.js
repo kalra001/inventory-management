@@ -3,6 +3,7 @@
 // drops filler words, fixes small typos, and suggests what to type when it can't match.
 // Pure functions, read-only: nothing here touches the database.
 import { familyOf, sizeKey, STANDARD_SIZES_IN } from './orderPlan'
+import { sizeMatchesInches, SIZE_TOLERANCE_IN, parseSizePair } from './sizeMatch'
 
 const MAX_CARDS = 12
 
@@ -126,7 +127,8 @@ function matches(clues, stock) {
   return stock.filter((s) => {
     if (clues.family && familyOf(s) !== clues.family) return false
     if (clues.gsm && Number(s.gsm) !== clues.gsm) return false
-    if (k && sizeKey(s.size_in) !== k && sizeKey(s.size_cm) !== k) return false
+    // inch size within the tolerance (26*38 also finds 26.1*38); a cm size must match exactly
+    if (k && !sizeMatchesInches(clues.size, s.size_in) && sizeKey(s.size_cm) !== k) return false
     if (clues.rest.length) {
       const hay = `${s.product_id} ${s.variety}`.toLowerCase()
       if (!clues.rest.every((w) => hay.includes(w))) return false
@@ -275,6 +277,17 @@ export function answer(text, stock) {
       return { text: `That matches ${found.length} items. Add a ${ask} to narrow it down:`, cards: [], chips, notes }
     }
     return { text: `That matches ${found.length} items, showing the first ${MAX_CARDS}. Add more detail to narrow it down.`, cards: sortRows(found).slice(0, MAX_CARDS), chips: [], notes }
+  }
+
+  if (clues.size && parseSizePair(clues.size)) {
+    const q = parseSizePair(clues.size)
+    const approx = found.filter((r) => {
+      const z = parseSizePair(r.size_in)
+      return z && !((z[0] === q[0] && z[1] === q[1]) || (z[0] === q[1] && z[1] === q[0]))
+    })
+    if (approx.length > 0) {
+      notes.push(`Sizes within ±${SIZE_TOLERANCE_IN} in of ${clues.size} are included (${[...new Set(approx.map((r) => r.size_in))].join(', ')}).`)
+    }
   }
 
   return {
