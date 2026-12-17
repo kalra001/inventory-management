@@ -548,6 +548,8 @@ table.compact-table th, table.compact-table td {
 table.fit-table th, table.compact-table th { line-height: 1.2; font-size: 0.7rem; }
 table.fit-table td[data-num], table.compact-table td[data-num] { white-space: nowrap; }
 table.compact-table td:has(> button) { white-space: nowrap; }
+/* dates stay on one line: a wrapped 2026-12-16 reads like '2026-12-' (the 12th) */
+table.compact-table td[data-label*='Date' i] { white-space: nowrap; }
 table.fit-table td:first-child { min-width: 11rem; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   table.fit-table td:first-child { min-width: 0; }
