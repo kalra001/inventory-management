@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { fetchAll } from '../lib/fetchAll'
 import RefreshBar from '../components/RefreshBar'
+import StockShareList from '../components/StockShareList'
 import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { sizeMatchesInches } from '../lib/sizeMatch'
 import { rowsToCsv, downloadCsv, todayStr, byVarietyThenGsmSize } from '../lib/csv'
@@ -161,6 +162,7 @@ export default function Dashboard() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <button type="button" onClick={handleDownload} disabled={inStockRows.length === 0}>Download CSV</button>
+        {!loading && !error && <StockShareList rows={rows} />}
         <RefreshBar updatedAt={updatedAt} onRefresh={() => load(true)} refreshing={refreshing} failed={refreshFailed} />
       </div>
 
