@@ -5,6 +5,7 @@ import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, GST_PRESETS, presetForRate } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
+import CreditNoteUpload from '../components/CreditNoteUpload'
 
 const emptyBillForm = { bill_number: '', bill_date: todayStr(), remarks: '', gst_preset: '18', gst_custom: '' }
 const emptyBillItemForm = { bill_id: '', po_item_id: '', qty_kg: '', mill_billed_amount: '' }
@@ -563,6 +564,7 @@ export default function Bills() {
       </form>
       <p className="hint">Downloads these bill totals (settled and unsettled), sorted by bill date. Leave dates blank to download everything.</p>
       {totalsError && <p className="error">{totalsError}</p>}
+      <CreditNoteUpload bills={summaryRows} onSaved={loadSummary} />
       <form className="inline-form" onSubmit={(e) => e.preventDefault()}>
         <label>
           Search Credit Note No.
