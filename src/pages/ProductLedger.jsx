@@ -4,6 +4,7 @@ import { fetchAll } from '../lib/fetchAll'
 import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
+import { matchesSearch } from '../lib/productSearch'
 
 function round2(n) {
   return n == null ? null : Math.round(n * 100) / 100
@@ -35,6 +36,7 @@ export default function ProductLedger() {
     () => products.map((p) => ({
       value: p.product_id,
       label: `${p.product_id} — ${p.variety}${p.active ? '' : ' (archived)'}`,
+      row: p,
     })),
     [products]
   )
@@ -59,7 +61,7 @@ export default function ProductLedger() {
   }, [productId])
 
   async function loadProducts() {
-    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, gsm, size_cm, size_in, active').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 
@@ -155,6 +157,7 @@ export default function ProductLedger() {
       <div className="page-header">
         <SearchableSelect
           options={productOptions}
+          filter={(o, text) => matchesSearch(o.row, text)}
           value={productId}
           onChange={setProductId}
           placeholder="Select a product…"

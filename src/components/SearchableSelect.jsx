@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-export default function SearchableSelect({ options, value, onChange, placeholder, required, disabled, className }) {
+export default function SearchableSelect({ options, value, onChange, placeholder, required, disabled, className, filter }) {
   const [searchText, setSearchText] = useState('')
   const [isOpen, setIsOpen] = useState(false)
   const wrapperRef = useRef(null)
@@ -25,7 +25,13 @@ export default function SearchableSelect({ options, value, onChange, placeholder
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [selected])
 
-  const filtered = options.filter((o) => o.label.toLowerCase().includes(searchText.toLowerCase()))
+  // `filter(option, text)` lets a picker search its own way (words in any order, sizes...).
+  // While the box still shows the chosen option's own label, list everything.
+  const filtered = options.filter((o) => {
+    if (!filter) return o.label.toLowerCase().includes(searchText.toLowerCase())
+    if (!searchText.trim() || (selected && searchText === selected.label)) return true
+    return filter(o, searchText.trim().toLowerCase())
+  })
 
   function selectOption(option) {
     onChange(option.value)

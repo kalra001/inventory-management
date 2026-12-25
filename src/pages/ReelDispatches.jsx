@@ -5,6 +5,7 @@ import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
+import { matchesWords } from '../lib/productSearch'
 
 const emptyForm = {
   reel_number: '',
@@ -485,6 +486,7 @@ export default function ReelDispatches() {
             Reel Number
             <SearchableSelect
               options={reelOptions}
+              filter={(o, text) => matchesWords(o.label, text)}
               value={form.reel_number}
               onChange={(v) => updateField('reel_number', v)}
               placeholder="Type to search…"

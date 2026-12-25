@@ -17,6 +17,7 @@ const NAV_GROUPS = [
   {
     label: 'Movement',
     links: [
+      { to: '/quick-entry', label: 'Quick Entry' },
       { to: '/receipts', label: 'Receipts' },
       { to: '/incoming-stock', label: 'Incoming Stock' },
       { to: '/dispatches', label: 'Dispatches' },

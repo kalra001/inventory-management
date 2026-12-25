@@ -6,6 +6,7 @@ import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, daysAgoStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
+import { matchesSearch } from '../lib/productSearch'
 
 const emptyForm = { product_id: '', po_id: '', po_item_id: '', expected_date: '', packets: '', vehicle: '', remarks: '' }
 
@@ -44,6 +45,7 @@ export default function IncomingStock() {
     () => products.map((p) => ({
       value: p.product_id,
       label: `${p.product_id} — ${p.variety}${p.active ? '' : ' (archived)'}`,
+      row: p,
     })),
     [products]
   )
@@ -60,6 +62,7 @@ export default function IncomingStock() {
     () => poItems.map((i) => ({
       value: i.po_item_id,
       label: `${i.product_id} — ${i.variety} (balance ${i.balance_kg} kg)${i.closed ? ' (closed)' : ''}`,
+      row: i,
     })),
     [poItems]
   )
@@ -100,7 +103,7 @@ export default function IncomingStock() {
   }, [form.po_id])
 
   async function loadProducts() {
-    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, gsm, size_cm, size_in, active').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 
@@ -270,6 +273,7 @@ export default function IncomingStock() {
             PO Item
             <SearchableSelect
               options={poItemOptions}
+              filter={(o, text) => matchesSearch(o.row, text)}
               value={form.po_item_id}
               onChange={selectPoItem}
               placeholder="Type to search…"
@@ -280,6 +284,7 @@ export default function IncomingStock() {
           Product
           <SearchableSelect
             options={productOptions}
+            filter={(o, text) => matchesSearch(o.row, text)}
             value={form.product_id}
             onChange={(v) => updateField('product_id', v)}
             placeholder="Type to search…"
