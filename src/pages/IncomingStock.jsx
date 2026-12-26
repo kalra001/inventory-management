@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, daysAgoStr } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 import { matchesSearch } from '../lib/productSearch'
+import ReceiveIncomingBill from '../components/ReceiveIncomingBill'
 
 const emptyForm = { product_id: '', po_id: '', po_item_id: '', expected_date: '', packets: '', vehicle: '', remarks: '' }
 
@@ -329,6 +330,8 @@ export default function IncomingStock() {
       </form>
       {reportError && <p className="error">{reportError}</p>}
       <p className="hint">Date range is limited to 2 months. Filters by expected date.</p>
+
+      <ReceiveIncomingBill pending={pending} user={user} onDone={() => { loadPending(); loadReceivedRecent() }} />
 
       <div className="page-header">
         <h2>Pending incoming stock</h2>

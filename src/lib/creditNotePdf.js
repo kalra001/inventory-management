@@ -27,7 +27,7 @@ export function itemsToLines(items) {
   })
 }
 
-export async function extractPdfLines(file) {
+export async function extractPdfPages(file) {
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const worker = await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default
@@ -39,7 +39,11 @@ export async function extractPdfLines(file) {
     const content = await page.getTextContent()
     pages.push(itemsToLines(content.items))
   }
-  return pages.flat()
+  return pages
+}
+
+export async function extractPdfLines(file) {
+  return (await extractPdfPages(file)).flat()
 }
 
 const num = (s) => Number(String(s).replace(/,/g, ''))

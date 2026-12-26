@@ -6,6 +6,7 @@ import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, addMonths, todayStr, GST_PRESETS, presetForRate } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
 import CreditNoteUpload from '../components/CreditNoteUpload'
+import BillInvoiceUpload from '../components/BillInvoiceUpload'
 
 const emptyBillForm = { bill_number: '', bill_date: todayStr(), remarks: '', gst_preset: '18', gst_custom: '' }
 const emptyBillItemForm = { bill_id: '', po_item_id: '', qty_kg: '', mill_billed_amount: '' }
@@ -405,6 +406,8 @@ export default function Bills() {
   return (
     <div className="page">
       <h1>Bill Reconciliation</h1>
+
+      <BillInvoiceUpload bills={bills} user={user} onSaved={() => { loadBills(); loadItemStatus(); loadSummary() }} />
 
       <h2>Create Bill</h2>
       <form className="inline-form" onSubmit={handleCreateBill}>
