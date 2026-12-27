@@ -13,6 +13,7 @@ import Dispatches from './pages/Dispatches'
 import QuickEntry from './pages/QuickEntry'
 import Challans from './pages/Challans'
 import PendingDispatches from './pages/PendingDispatches'
+import Security from './pages/Security'
 import Holds from './pages/Holds'
 import PurchaseOrders from './pages/PurchaseOrders'
 import PendingByProduct from './pages/PendingByProduct'
@@ -51,6 +52,7 @@ export default function App() {
         <Route path="/incoming-stock" element={<ProtectedRoute><Layout><IncomingStock /></Layout></ProtectedRoute>} />
         <Route path="/quick-entry" element={<ProtectedRoute><Layout><QuickEntry /></Layout></ProtectedRoute>} />
         <Route path="/challans" element={<ProtectedRoute><Layout><Challans /></Layout></ProtectedRoute>} />
+        <Route path="/security" element={<ProtectedRoute><Layout><Security /></Layout></ProtectedRoute>} />
         <Route path="/pending-dispatches" element={<ProtectedRoute><Layout><PendingDispatches /></Layout></ProtectedRoute>} />
         <Route path="/dispatches" element={<ProtectedRoute><Layout><Dispatches /></Layout></ProtectedRoute>} />
         <Route path="/holds" element={<ProtectedRoute><Layout><Holds /></Layout></ProtectedRoute>} />

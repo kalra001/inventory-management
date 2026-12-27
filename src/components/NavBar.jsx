@@ -107,6 +107,7 @@ export default function NavBar() {
           <button type="button" className="link-button" onClick={toggleTheme}>
             {dark ? '☀ Light mode' : '☾ Dark mode'}
           </button>
+          {!isGodown && <NavLink to="/security">2-step login</NavLink>}
           <button type="button" className="link-button" onClick={signOut}>Log out</button>
         </div>
       </nav>

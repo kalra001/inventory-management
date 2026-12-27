@@ -6,6 +6,7 @@ export function useAuth() {
   const [loading, setLoading] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
   const [roleInfo, setRoleInfo] = useState({ id: null, role: 'office' })
+  const [mfaInfo, setMfaInfo] = useState({ id: null, pending: false })
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -50,7 +51,21 @@ export function useAuth() {
       .then(({ data }) => setRoleInfo({ id: userId, role: data?.role ?? 'office' }))
   }, [session?.user?.id])
 
+  // 2-step login: a login that has an authenticator app set up must pass the code check
+  // (aal2) before the app opens. A login without one is unaffected. A failed lookup is
+  // treated as "no 2-step", so a network blip never locks the owner out of the app.
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (!userId) return
+    supabase.auth.mfa
+      .getAuthenticatorAssuranceLevel()
+      .then(({ data }) => setMfaInfo({ id: userId, pending: data?.nextLevel === 'aal2' && data?.currentLevel !== 'aal2' }))
+      .catch(() => setMfaInfo({ id: userId, pending: false }))
+  }, [session?.user?.id, session?.access_token])
+
   const userId = session?.user?.id ?? null
+  const mfaLoading = !!userId && mfaInfo.id !== userId
+  const mfaPending = !!userId && mfaInfo.id === userId && mfaInfo.pending
   const roleLoading = !!userId && roleInfo.id !== userId
   const isGodown = !!userId && roleInfo.id === userId && roleInfo.role === 'godown'
 
@@ -60,6 +75,8 @@ export function useAuth() {
     isAdmin,
     isGodown,
     roleLoading,
+    mfaLoading,
+    mfaPending,
     loading,
     signOut: () => supabase.auth.signOut(),
   }
