@@ -5,6 +5,7 @@ export function useAuth() {
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [roleInfo, setRoleInfo] = useState({ id: null, role: 'office' })
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -35,10 +36,30 @@ export function useAuth() {
       .then(({ data }) => setIsAdmin(data?.is_admin ?? false))
   }, [session?.user?.id])
 
+  // 'godown' logins only get the Challans page. UI-level only: the database rules
+  // (godown_challans.sql) are what actually keep a godown login out of everything else.
+  // A failed lookup (e.g. before that SQL has been run) is treated as a normal office login.
+  useEffect(() => {
+    const userId = session?.user?.id
+    if (!userId) return
+    supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', userId)
+      .single()
+      .then(({ data }) => setRoleInfo({ id: userId, role: data?.role ?? 'office' }))
+  }, [session?.user?.id])
+
+  const userId = session?.user?.id ?? null
+  const roleLoading = !!userId && roleInfo.id !== userId
+  const isGodown = !!userId && roleInfo.id === userId && roleInfo.role === 'godown'
+
   return {
     session,
     user: session?.user ?? null,
     isAdmin,
+    isGodown,
+    roleLoading,
     loading,
     signOut: () => supabase.auth.signOut(),
   }

@@ -16,8 +16,8 @@ const TOP_COLUMNS = [
   { label: 'Dispatched (kg)', value: (r) => r.dispatchedKg },
   { label: 'Dispatched (packets)', value: (r) => r.dispatchedPackets },
   { label: 'Last Dispatch', value: (r) => r.lastDispatch },
-  { label: 'Available after Hold (packets)', value: (r) => r.packets_available },
-  { label: 'Available after Hold (kg)', value: (r) => r.quantity_after_hold_kg },
+  { label: 'Available after Hold & Pending Dispatch (packets)', value: (r) => r.packets_available },
+  { label: 'Available after Hold & Pending Dispatch (kg)', value: (r) => r.quantity_after_hold_kg },
 ]
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

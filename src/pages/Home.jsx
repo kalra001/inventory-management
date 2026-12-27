@@ -179,7 +179,7 @@ export default function Home() {
           <div className="stat-grid">
             <StatCard label="In stock" value={`${fmt(view.totals.inStock)} kg`} to="/stock" sub="all active products" />
             <StatCard label="On hold" value={`${fmt(view.totals.onHold)} kg`} to="/holds" />
-            <StatCard label="Available after hold" value={`${fmt(view.totals.available)} kg`} />
+            <StatCard label="Available after hold & pending dispatch" value={`${fmt(view.totals.available)} kg`} />
             <StatCard label="Incoming from mill" value={`${fmt(view.totals.incoming)} kg`} to="/incoming-stock" sub="dispatched, not yet received" />
             <StatCard
               label="Items to order"
@@ -193,7 +193,7 @@ export default function Home() {
               value={view.outOfStock.length}
               tone={view.outOfStock.length > 0 ? 'bad' : 'good'}
               to="/order-planner"
-              sub="nothing available after hold"
+              sub="nothing available after hold & pending dispatch"
             />
           </div>
 
@@ -307,7 +307,7 @@ export default function Home() {
           </div>
 
           <h2>Stock Check</h2>
-          <p className="hint">Type an item to see how much is available after holds, for example “Endura 290 28*40”. Sizes work either way round (28*40 or 40*28).</p>
+          <p className="hint">Type an item to see how much is available after holds and pending dispatch, for example “Endura 290 28*40”. Sizes work either way round (28*40 or 40*28).</p>
           <StockChat stock={stock} />
         </>
       )}

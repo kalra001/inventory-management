@@ -5,21 +5,9 @@ import { useRefreshOnReturn } from '../hooks/useRefreshOnReturn'
 import { useAuth } from '../hooks/useAuth'
 import { todayStr, kgOf } from '../lib/csv'
 import SearchableSelect from '../components/SearchableSelect'
-import { varietyWords, parseEntryText, findProducts, explainNoMatch } from '../lib/quickEntry'
+import { varietyWords, evalEntryLine } from '../lib/quickEntry'
 
 const num = (n) => Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 })
-
-function evalLine(line, products, words) {
-  const parsed = parseEntryText(line.text, words)
-  if (parsed.empty) return { status: 'empty' }
-  if (parsed.errors.length) return { status: 'error', message: parsed.errors[0] }
-  if (parsed.missing.length) return { status: 'incomplete', message: `Still needs: ${parsed.missing.join(', ')}` }
-  const { candidates, approx } = findProducts(parsed, products)
-  if (candidates.length === 0) return { status: 'error', message: explainNoMatch(parsed, products) }
-  const product = candidates.length === 1 ? candidates[0] : candidates.find((c) => c.product_id === line.pick) || null
-  if (!product) return { status: 'pick', candidates, message: 'More than one product fits. Add the packet weight to the line, or pick one:' }
-  return { status: 'ok', product, approx, packets: parsed.packets, notes: parsed.notes }
-}
 
 // Type a godown sheet as written and save all of its lines at once. Nothing is saved until Save.
 export default function QuickEntry() {
@@ -79,7 +67,7 @@ export default function QuickEntry() {
   const words = useMemo(() => varietyWords(products), [products])
 
   const evaluated = useMemo(() => {
-    const out = challans.map((c) => ({ ...c, lines: c.lines.map((l) => ({ ...l, r: evalLine(l, products, words) })) }))
+    const out = challans.map((c) => ({ ...c, lines: c.lines.map((l) => ({ ...l, r: evalEntryLine(l, products, words) })) }))
     // dispatches: all lines of the sheet together may not exceed stock
     const need = {}
     for (const c of out) for (const l of c.lines) if (l.r.status === 'ok') need[l.r.product.product_id] = (need[l.r.product.product_id] || 0) + l.r.packets
@@ -90,7 +78,7 @@ export default function QuickEntry() {
         const total = need[p.product_id]
         if (isDispatch) {
           if (total > Number(p.packets_in_stock)) l.r = { ...l.r, stockError: `Only ${num(p.packets_in_stock)} in stock, and this sheet dispatches ${num(total)} of it.` }
-          else if (total > Number(p.packets_available)) l.r = { ...l.r, stockWarn: `Only ${num(p.packets_available)} available after holds; this sheet dispatches ${num(total)}.` }
+          else if (total > Number(p.packets_available)) l.r = { ...l.r, stockWarn: `Only ${num(p.packets_available)} available after holds and pending dispatch; this sheet dispatches ${num(total)}.` }
         } else {
           // PO for this line: what you picked; if you picked nothing and only one open PO has
           // this product, that one is filled in (shown, and you can change it or choose No PO)
@@ -310,7 +298,7 @@ export default function QuickEntry() {
                       {l.r.product.packet_weight != null && ` (${num(kgOf(l.r.packets, l.r.product.packet_weight))} kg)`}
                       {l.r.approx && <span className="hint"> · size matched approximately</span>}
                       {l.r.notes.length > 0 && <span className="hint"> · {l.r.notes.join(' ')}</span>}
-                      {isDispatch && <span className="hint"> · in stock {num(l.r.product.packets_in_stock)}, after holds {num(l.r.product.packets_available)}</span>}
+                      {isDispatch && <span className="hint"> · in stock {num(l.r.product.packets_in_stock)}, after holds &amp; pending dispatch {num(l.r.product.packets_available)}</span>}
                       {l.r.stockError && <span className="error"> · {l.r.stockError}</span>}
                       {l.r.stockWarn && <span className="error"> · ⚠ {l.r.stockWarn}</span>}
                     </p>

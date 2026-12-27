@@ -39,7 +39,7 @@ export default function StockShareList({ rows }) {
         <h2 style={{ margin: 0 }}>WhatsApp stock list</h2>
         <button type="button" onClick={() => setOpen(false)}>Close</button>
       </div>
-      <p className="hint">Built from live stock after holds. Items with no stock are left out.</p>
+      <p className="hint">Built from live stock after holds and pending dispatch. Items with no stock are left out.</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center', margin: '0.5rem 0' }}>
         <label>Heading <input value={title} onChange={(e) => { setTitle(e.target.value); setCopied(false) }} /></label>
         <label>Show packets when ≤ <input type="number" min="0" value={lowAt} style={{ width: '5rem' }} onChange={(e) => { setLowAt(e.target.value); setCopied(false) }} /></label>

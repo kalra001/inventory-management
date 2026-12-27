@@ -21,6 +21,8 @@ const NAV_GROUPS = [
       { to: '/receipts', label: 'Receipts' },
       { to: '/incoming-stock', label: 'Incoming Stock' },
       { to: '/dispatches', label: 'Dispatches' },
+      { to: '/challans', label: 'Challans' },
+      { to: '/pending-dispatches', label: 'Pending Dispatches' },
     ],
   },
   {
@@ -51,8 +53,11 @@ const NAV_GROUPS = [
   },
 ]
 
+// a godown login sees nothing but the Challans page
+const GODOWN_NAV = [{ label: 'Godown', links: [{ to: '/challans', label: 'Challans' }] }]
+
 export default function NavBar() {
-  const { signOut } = useAuth()
+  const { signOut, isGodown } = useAuth()
   const [open, setOpen] = useState(false)
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
   const location = useLocation()
@@ -90,7 +95,7 @@ export default function NavBar() {
 
       <nav id="sidebar" className={`sidebar${open ? ' open' : ''}`}>
         <div className="sidebar-brand">Inventory</div>
-        {NAV_GROUPS.map((group) => (
+        {(isGodown ? GODOWN_NAV : NAV_GROUPS).map((group) => (
           <div className="sidebar-group" key={group.label}>
             <div className="sidebar-group-label">{group.label}</div>
             {group.links.map((l) => (

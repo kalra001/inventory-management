@@ -164,7 +164,7 @@ export default function Dispatches() {
     const effectiveAvailable = available !== null ? available + editBack : null
     if (!releaseHoldId && effectiveAvailable !== null && packets > effectiveAvailable) {
       const proceed = window.confirm(
-        `Only ${effectiveAvailable} packets available after holds. Dispatch ${packets} anyway?`
+        `Only ${effectiveAvailable} packets available after holds and pending dispatch. Dispatch ${packets} anyway?`
       )
       if (!proceed) return
     }
@@ -274,7 +274,7 @@ export default function Dispatches() {
         {inStock !== null && (
           <p className="hint">
             In stock: {inStock + (editingId ? editingOriginalPackets : 0)} packets
-            {' · '}Available after holds: {available + (editingId ? editingOriginalPackets : 0)}
+            {' · '}Available after holds &amp; pending dispatch: {available + (editingId ? editingOriginalPackets : 0)}
           </p>
         )}
         <label>

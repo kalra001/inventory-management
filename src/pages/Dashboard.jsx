@@ -17,8 +17,9 @@ const STOCK_COLUMNS = [
   { label: 'In Stock', value: (r) => r.packets_in_stock },
   { label: 'Quantity (kg)', value: (r) => r.quantity_kg },
   { label: 'On Hold', value: (r) => r.packets_on_hold },
-  { label: 'Available after Hold', value: (r) => r.packets_available },
-  { label: 'Quantity after Hold', value: (r) => r.quantity_after_hold_kg },
+  { label: 'Pending Dispatch', value: (r) => r.packets_pending_dispatch ?? 0 },
+  { label: 'Available after Hold & Pending Dispatch', value: (r) => r.packets_available },
+  { label: 'Quantity after Hold & Pending Dispatch', value: (r) => r.quantity_after_hold_kg },
   { label: 'Incoming', value: (r) => r.packets_incoming },
   { label: 'Incoming (kg)', value: (r) => r.quantity_incoming_kg },
 ]
@@ -38,8 +39,9 @@ function StockTable({ rows, emptyMessage }) {
             <th>In Stock</th>
             <th>Quantity (kg)</th>
             <th>On Hold</th>
-            <th>Available after Hold</th>
-            <th>Quantity after Hold</th>
+            <th>Pending Dispatch</th>
+            <th className="col-after-hold">Available after Hold &amp; Pending Dispatch</th>
+            <th className="col-after-hold">Quantity after Hold &amp; Pending Dispatch</th>
             <th>Incoming</th>
             <th>Incoming (kg)</th>
           </tr>
@@ -56,14 +58,15 @@ function StockTable({ rows, emptyMessage }) {
               <td data-label="In Stock">{r.packets_in_stock}</td>
               <td data-label="Quantity (kg)">{r.quantity_kg}</td>
               <td data-label="On Hold">{r.packets_on_hold}</td>
-              <td data-label="Available after Hold" className={r.packets_available <= 0 ? 'low-stock' : ''}>{r.packets_available}</td>
-              <td data-label="Quantity after Hold" className={r.quantity_after_hold_kg <= 0 ? 'low-stock' : ''}>{r.quantity_after_hold_kg}</td>
+              <td data-label="Pending Dispatch">{r.packets_pending_dispatch ?? 0}</td>
+              <td data-label="Available after Hold &amp; Pending Dispatch" className={r.packets_available <= 0 ? 'low-stock' : ''}>{r.packets_available}</td>
+              <td data-label="Quantity after Hold &amp; Pending Dispatch" className={r.quantity_after_hold_kg <= 0 ? 'low-stock' : ''}>{r.quantity_after_hold_kg}</td>
               <td data-label="Incoming">{r.packets_incoming}</td>
               <td data-label="Incoming (kg)">{r.quantity_incoming_kg}</td>
             </tr>
           ))}
           {rows.length === 0 && (
-            <tr><td colSpan={13}>{emptyMessage}</td></tr>
+            <tr><td colSpan={14}>{emptyMessage}</td></tr>
           )}
         </tbody>
       </table>

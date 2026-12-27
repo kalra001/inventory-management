@@ -151,3 +151,43 @@ export function explainNoMatch(parsed, products) {
   const have = [...new Set(bySize.map((p) => Number(p.packet_weight)))].sort((a, b) => a - b)
   return `No product with packet weight ${parsed.weight} kg for that size. Weights that exist: ${have.join(', ')} kg.`
 }
+
+// One typed line -> what the screen shows for it: empty | incomplete | error | pick | ok.
+// `line` is { text, pick } where pick is the product_id chosen when several products fit.
+export function evalEntryLine(line, products, words) {
+  return evalEntryLineImpl(line, products, words)
+}
+
+// Packets typed as a plain number or as the sheet's arithmetic: "67", "22x3+1x1", "22x3,1x1 => 67".
+// A total typed after => is only a cross-check. -> { packets, error }
+export function parsePacketsText(text) {
+  const s = String(text ?? '').toLowerCase().replace(/×/g, 'x')
+    .replace(/(\d)\s*[x*]\s*(\d)/g, '$1x$2').replace(/\s*([,+;])\s*/g, '$1').replace(/\s*(=>|->|=)\s*/g, '$1').trim()
+  if (!s) return { packets: null, error: null }
+  const wm = s.match(new RegExp(`(?:=>|->|=)(${NUM})`))
+  const expr = wm ? s.slice(0, wm.index) : s
+  let sum = 0
+  let counted = 0
+  for (const g of expr.split(/[,+;]/).map((x) => x.trim()).filter(Boolean)) {
+    const m = g.match(new RegExp(`^(${NUM})x(${NUM})$`))
+    if (m) { sum += Number(m[1]) * Number(m[2]); counted += 1 } else if (new RegExp(`^${NUM}$`).test(g)) { sum += Number(g); counted += 1 } else return { packets: null, error: `Can't read "${g}". Type a number like 67, or 22x3+1x1.` }
+  }
+  if (counted === 0 && wm) return { packets: Number(wm[1]), error: null }
+  if (counted === 0) return { packets: null, error: 'Type the packets, for example 67 or 22x3+1x1.' }
+  const packets = round3(sum)
+  if (wm && Math.abs(packets - Number(wm[1])) > 0.001) return { packets: null, error: `That adds up to ${packets}, but you typed ${wm[1]}. Check the numbers.` }
+  if (!(packets > 0)) return { packets: null, error: 'Packets must be above 0.' }
+  return { packets, error: null }
+}
+
+function evalEntryLineImpl(line, products, words) {
+  const parsed = parseEntryText(line.text, words)
+  if (parsed.empty) return { status: 'empty' }
+  if (parsed.errors.length) return { status: 'error', message: parsed.errors[0] }
+  if (parsed.missing.length) return { status: 'incomplete', message: `Still needs: ${parsed.missing.join(', ')}` }
+  const { candidates, approx } = findProducts(parsed, products)
+  if (candidates.length === 0) return { status: 'error', message: explainNoMatch(parsed, products) }
+  const product = candidates.length === 1 ? candidates[0] : candidates.find((cand) => cand.product_id === line.pick) || null
+  if (!product) return { status: 'pick', candidates, message: 'More than one product fits. Add the packet weight to the line, or pick one:' }
+  return { status: 'ok', product, approx, packets: parsed.packets, notes: parsed.notes }
+}

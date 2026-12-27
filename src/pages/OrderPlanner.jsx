@@ -36,7 +36,7 @@ const CSV_COLUMNS = [
   { label: 'GSM', value: (r) => r.gsm },
   { label: 'Size (in)', value: (r) => r.sizeIn },
   { label: 'Products (cm sizes)', value: (r) => r.members.map((m) => `${m.product_id} [${m.size_cm}]`).join('; ') },
-  { label: 'Available after Hold (kg)', value: (r) => Math.round(r.availableKg) },
+  { label: 'Available after Hold & Pending Dispatch (kg)', value: (r) => Math.round(r.availableKg) },
   { label: 'In Transit (kg)', value: (r) => Math.round(r.inTransitKg) },
   { label: 'Pending at Mill - not yet dispatched (kg)', value: (r) => Math.round(r.notDispatchedKg) },
   { label: 'Total Coming (kg)', value: (r) => Math.round(r.comingKg) },
@@ -291,7 +291,7 @@ export default function OrderPlanner() {
       </div>
 
       <p className="hint">
-        One row per variety, GSM and <strong>inch size</strong> (cm size variants are combined). Shows what is available after holds,
+        One row per variety, GSM and <strong>inch size</strong> (cm size variants are combined). Shows what is available after holds and pending dispatch,
         what is already coming from the mill, and how much to order to hold <strong>{monthsToHold} month{monthsToHold === 1 ? '' : 's'}</strong> of sales.
         Suggested order = sales for those months − (available + coming). Click a row to see the cm sizes and SOs behind it.
       </p>
@@ -357,7 +357,7 @@ export default function OrderPlanner() {
                 <tr>
                   <th className="col-check"><span className="sr-only">Select</span></th>
                   <th>Item</th>
-                  <th>Available after Hold (kg)</th>
+                  <th>Available after Hold & Pending Dispatch (kg)</th>
                   <th>In Transit (kg)</th>
                   <th>Pending at Mill (kg)</th>
                   <th>Total Coming (kg)</th>
@@ -390,7 +390,7 @@ export default function OrderPlanner() {
                             </span>
                           </button>
                         </td>
-                        <td data-label="Available after Hold (kg)" className={r.availableKg <= 0 ? 'low-stock' : ''}>{fmt(r.availableKg)}</td>
+                        <td data-label="Available after Hold & Pending Dispatch (kg)" className={r.availableKg <= 0 ? 'low-stock' : ''}>{fmt(r.availableKg)}</td>
                         <td data-label="In Transit (kg)">{fmt(r.inTransitKg)}</td>
                         <td data-label="Pending at Mill (kg)">{fmt(r.notDispatchedKg)}</td>
                         <td data-label="Total Coming (kg)"><strong>{fmt(r.comingKg)}</strong></td>
@@ -415,7 +415,7 @@ export default function OrderPlanner() {
                                   <tr>
                                     <th>Product ID</th>
                                     <th>Size (cm)</th>
-                                    <th>Available after Hold (kg)</th>
+                                    <th>Available after Hold & Pending Dispatch (kg)</th>
                                     <th>In Transit (kg)</th>
                                     <th>Pending at Mill (kg)</th>
                                     <th>Sales / Month (kg)</th>

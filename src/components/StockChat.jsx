@@ -12,7 +12,7 @@ function StockCard({ row }) {
         <small>{row.product_id} · {row.size_cm} cm · {row.packet_weight} kg/pkt</small>
       </div>
       <div className="chat-card-main">
-        <span className="chat-card-label">Available after hold</span>
+        <span className="chat-card-label">Available after hold &amp; pending dispatch</span>
         <span className={`chat-card-value${out ? ' low-stock' : ''}`}>
           {fmt(row.quantity_after_hold_kg)} kg
           <small>{fmt(row.packets_available)} pkts</small>
