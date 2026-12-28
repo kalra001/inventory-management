@@ -57,7 +57,8 @@ export function parseInvoice(lines) {
       const key = m[1]
       if (!byNo.has(key)) {
         const it = {
-          itemNo: m[1], name: d ? d[1] : m[2].trim(), gsm: d ? Number(d[2]) : null,
+          // "JK EASY FOLD GC2" -> the trailing grade code (GC, GC2) is not part of the variety
+          itemNo: m[1], name: (d ? d[1] : m[2].trim()).replace(/\s+GC\s*\d*$/i, ''), gsm: d ? Number(d[2]) : null,
           size: `${Number(m[4])}*${Number(m[5])}`, reamWeight: num(m[9]), qty: 0, gross: 0, packets: 0, lines: 0,
         }
         byNo.set(key, it)
