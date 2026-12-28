@@ -7,6 +7,7 @@ import { useAuth } from '../hooks/useAuth'
 import { rowsToCsv, downloadCsv, todayStr } from '../lib/csv'
 import { ORDER_LIST_KEY } from '../lib/orderSheet'
 import SearchableSelect from '../components/SearchableSelect'
+import PoPdfUpload from '../components/PoPdfUpload'
 
 const COMPANIES = ['Kalra Paper Impex', 'Reliable Papers']
 const SOURCES = ['JK Paper CPM', 'JK Paper QSC']
@@ -50,6 +51,14 @@ const emptyItemRow = {
   qsc_freight_discount_per_kg: '0',
 }
 
+// the rate/discount boxes of an item. Typing one in the first item copies it to the other items,
+// except those the user has already changed to something else (see updateItemRow).
+const RATE_FIELDS = [
+  'nsr_rate', 'cash_discount_pct', 'customer_discount_per_kg', 'additional_discount_per_kg',
+  'additional_discount_ack_number', 'additional_discount_ack_date', 'freight_per_kg', 'insurance_per_kg',
+  'qsc_incidental_per_kg', 'qsc_freight_discount_per_kg',
+]
+
 function itemPayload(row) {
   return {
     product_id: row.product_id,
@@ -89,6 +98,9 @@ export default function PurchaseOrders() {
   const navigate = useNavigate()
   const [prefillNote, setPrefillNote] = useState(null)
   const [fromPlanner, setFromPlanner] = useState(false)
+  const [syncRates, setSyncRates] = useState(true)
+  const [pdfIssues, setPdfIssues] = useState([])
+  const [onlyNoSo, setOnlyNoSo] = useState(false)
 
   // arriving from the Order Planner: fill the new-PO item rows; nothing is saved until Save PO
   useEffect(() => {
@@ -139,7 +151,7 @@ export default function PurchaseOrders() {
   }, [poForm.order_placed_date, editingPoId])
 
   async function loadProducts() {
-    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active').order('variety').order('product_id'))
+    const { data } = await fetchAll(() => supabase.from('products').select('product_id, variety, active, gsm, size_cm, packet_weight').order('variety').order('product_id'))
     setProducts(data ?? [])
   }
 
@@ -167,11 +179,42 @@ export default function PurchaseOrders() {
   }
 
   function updateItemRow(index, field, value) {
-    setItemRows((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)))
+    setItemRows((rows) => {
+      const old = rows[index]?.[field]
+      // the first item sets the rates for the rest: other items still holding the value it had
+      // (never changed by hand) follow it. Typing in any other item changes only that item.
+      const share = syncRates && index === 0 && RATE_FIELDS.includes(field)
+      return rows.map((row, i) => (i === index || (share && row[field] === old) ? { ...row, [field]: value } : row))
+    })
   }
 
+  // a new item starts with the same rates as the first one
   function addItemRow() {
-    setItemRows((rows) => [...rows, { ...emptyItemRow }])
+    setItemRows((rows) => {
+      const first = rows[0]
+      const rates = first && syncRates ? Object.fromEntries(RATE_FIELDS.map((f) => [f, first[f]])) : {}
+      return [...rows, { ...emptyItemRow, ...rates }]
+    })
+  }
+
+  // force one item's rates onto all the others
+  function copyRatesToAll(index) {
+    setItemRows((rows) => rows.map((row) => ({ ...row, ...Object.fromEntries(RATE_FIELDS.map((f) => [f, rows[index][f]])) })))
+  }
+
+  // a purchase order PDF: date, company/source/ship-to and the item rows; nothing is saved
+  function fillFromPdf(r) {
+    setPoForm((f) => ({
+      ...f,
+      order_placed_date: r.docDate || f.order_placed_date,
+      company: r.company || f.company,
+      source: r.source || f.source,
+      ship_to: r.shipTo || f.ship_to,
+    }))
+    setItemRows(r.rows.map((row) => ({ ...emptyItemRow, ...row })))
+    setFromPlanner(false)
+    setPdfIssues(r.issues)
+    setPrefillNote(`Read from the PDF: ${r.summary}. Plant: ${r.plant}. Check the company, source and ship-to, then enter the rates and discounts (they are not taken from the PDF). Nothing is saved until you click Create Purchase Order.`)
   }
 
   function removeItemRow(index) {
@@ -275,6 +318,7 @@ export default function PurchaseOrders() {
       setFromPlanner(false)
     }
     setPrefillNote(null)
+    setPdfIssues([])
   }
 
   function startEditItem(r) {
@@ -349,7 +393,18 @@ export default function PurchaseOrders() {
     return (poNumber || '').toLowerCase().includes(q) || (soNumber || '').toLowerCase().includes(q)
   }
 
-  const filteredPos = pos.filter((po) => matchesPoSearch(po.po_number, po.so_number, poListSearch))
+  // POs still waiting for their SO number, oldest first
+  const waitingSo = pos
+    .filter((po) => !String(po.so_number ?? '').trim())
+    .map((po) => ({ ...po, days: Math.max(0, Math.round((Date.parse(todayStr()) - Date.parse(po.order_placed_date)) / 86400000)) }))
+    .sort((a, b) => b.days - a.days)
+  const filteredPos = (onlyNoSo ? waitingSo : pos).filter((po) => matchesPoSearch(po.po_number, po.so_number, poListSearch))
+
+  function showWaitingSo() {
+    setOnlyNoSo(true)
+    setPoListSearch('')
+    setTimeout(() => document.getElementById('po-list')?.scrollIntoView({ behavior: 'smooth' }), 50)
+  }
   const visibleRows = statusRows.filter((r) => (showClosed || !r.closed) && matchesPoSearch(r.po_number, r.so_number, statusSearch))
   const addItemSource = pos.find((p) => String(p.po_id) === String(addItemPoId))?.source
   const isQscCreate = poForm.source === 'JK Paper QSC'
@@ -363,9 +418,18 @@ export default function PurchaseOrders() {
   return (
     <div className="page">
       <h1>Purchase Orders</h1>
+      {waitingSo.length > 0 && (
+        <p className="prefill-note">
+          {waitingSo.length} purchase order{waitingSo.length === 1 ? ' is' : 's are'} waiting for an SO number
+          {' '}(oldest: {waitingSo[0].po_number}, {waitingSo[0].days} day{waitingSo[0].days === 1 ? '' : 's'}).{' '}
+          <button type="button" className="link-button" onClick={showWaitingSo}>Show them</button>
+        </p>
+      )}
 
       <h2>{editingPoId ? 'Edit Purchase Order' : 'Create Purchase Order'}</h2>
+      {!editingPoId && <PoPdfUpload products={products} companies={COMPANIES} sources={SOURCES} onFill={fillFromPdf} />}
       {prefillNote && !editingPoId && <p className="prefill-note">{prefillNote}</p>}
+      {!editingPoId && pdfIssues.map((t, i) => <p className="error" key={i}>{t}</p>)}
       <form className="stack-form" onSubmit={handleSavePO}>
         <label>
           PO Number
@@ -418,6 +482,12 @@ export default function PurchaseOrders() {
       {!editingPoId && (
       <>
       <h2>Items on this SO</h2>
+      {itemRows.length > 1 && (
+        <label className="qe-inline">
+          <input type="checkbox" checked={syncRates} onChange={(e) => setSyncRates(e.target.checked)} />{' '}
+          Rates typed in the first item are copied to the other items (an item you change yourself keeps its own)
+        </label>
+      )}
       {itemRows.map((row, i) => (
         <div className="item-card" key={i}>
           <label>
@@ -478,7 +548,10 @@ export default function PurchaseOrders() {
             </>
           )}
           {itemRows.length > 1 && (
-            <button type="button" className="item-card-remove" onClick={() => removeItemRow(i)}>Remove</button>
+            <>
+              {i === 0 && <button type="button" onClick={() => copyRatesToAll(i)} title="Put this item's rates and discounts on every item, including ones you changed by hand">Copy these rates to all items</button>}
+              <button type="button" className="item-card-remove" onClick={() => removeItemRow(i)}>Remove</button>
+            </>
           )}
         </div>
       ))}
@@ -571,8 +644,12 @@ export default function PurchaseOrders() {
         {editingPoItemId && <button type="button" onClick={cancelEditItem}>Cancel</button>}
       </form>
 
-      <div className="page-header">
+      <div className="page-header" id="po-list">
         <h2>Purchase Orders</h2>
+        <label className="qe-inline">
+          <input type="checkbox" checked={onlyNoSo} onChange={(e) => setOnlyNoSo(e.target.checked)} />{' '}
+          Only POs waiting for an SO number ({waitingSo.length})
+        </label>
         <input
           className="search-box"
           placeholder="Search PO or SO number…"
@@ -602,7 +679,7 @@ export default function PurchaseOrders() {
               </tr>
             ))}
             {filteredPos.length === 0 && (
-              <tr><td colSpan={9}>{poListSearch ? 'No purchase orders match that search.' : 'No purchase orders yet.'}</td></tr>
+              <tr><td colSpan={9}>{poListSearch ? 'No purchase orders match that search.' : onlyNoSo ? 'Every purchase order has an SO number.' : 'No purchase orders yet.'}</td></tr>
             )}
           </tbody>
         </table>

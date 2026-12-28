@@ -159,7 +159,18 @@ export default function Home() {
       .filter((p) => p.days >= SO_STALE_DAYS)
       .sort((a, b) => b.days - a.days)
 
-    return { today, totals, toOrder, outOfStock, totalSuggested, activity, topSellers, lastDispatches, lastReceipts, staleHolds, staleSos, label, kg, monthStart }
+    // POs placed but still without an SO number (from the open PO items), oldest first
+    const noSoMap = new Map()
+    for (const p of poItems) {
+      if (String(p.so_number ?? '').trim()) continue
+      const e = noSoMap.get(p.po_number) ?? { po_number: p.po_number, date: p.order_placed_date, items: 0, kg: 0 }
+      e.items += 1
+      e.kg += Number(p.ordered_qty_kg ?? 0)
+      noSoMap.set(p.po_number, e)
+    }
+    const noSo = [...noSoMap.values()].map((e) => ({ ...e, days: e.date ? daysBetween(e.date, today) : 0 })).sort((a, b) => b.days - a.days)
+
+    return { noSo, today, totals, toOrder, outOfStock, totalSuggested, activity, topSellers, lastDispatches, lastReceipts, staleHolds, staleSos, label, kg, monthStart }
   }, [stock, dispatches, receipts, poItems, incoming, holds])
 
   const maxTop = Math.max(...view.topSellers.map((t) => t.kg), 1)
@@ -290,6 +301,19 @@ export default function Home() {
                 </tbody>
               </table>
               {view.staleHolds.length > LIST_LIMIT && <p className="hint">+ {view.staleHolds.length - LIST_LIMIT} more</p>}
+            </Panel>
+
+            <Panel title="POs waiting for an SO number" to="/purchase-orders" linkLabel="Purchase Orders">
+              <table className="mini-table">
+                <thead><tr><th>PO</th><th>Items</th><th>Qty (kg)</th><th>Days</th></tr></thead>
+                <tbody>
+                  {view.noSo.slice(0, LIST_LIMIT).map((p) => (
+                    <tr key={p.po_number}><td>{p.po_number}</td><td>{p.items}</td><td>{fmt(p.kg)}</td><td>{p.days}</td></tr>
+                  ))}
+                  {view.noSo.length === 0 && <tr><td colSpan={4}>Every PO has an SO number.</td></tr>}
+                </tbody>
+              </table>
+              {view.noSo.length > LIST_LIMIT && <p className="hint">+ {view.noSo.length - LIST_LIMIT} more</p>}
             </Panel>
 
             <Panel title={`SOs with nothing received in ${SO_STALE_DAYS}+ days`} to="/pending-by-product" linkLabel="Pending by Product">

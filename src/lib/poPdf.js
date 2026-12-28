@@ -1,0 +1,117 @@
+// Reads a JK Paper "Purchase Order" PDF (the one downloaded from their portal) in the browser:
+// no OCR, no AI. Only what the PDF is reliable for is taken: the order date and, per line,
+// the size, ream weight, GSM, packages and quantity. Rates and amounts on it are ignored.
+import { sizeKey } from './orderPlan'
+import { parseSizePair } from './sizeMatch'
+
+const num = (s) => Number(String(s).replace(/,/g, ''))
+const letters = (s) => String(s ?? '').toLowerCase().replace(/[^a-z]/g, '')
+
+// "PO2612109731-010 DUR/BDL/82.00X77.50/100/22.20 24 48109200 1598.40 111888.00"
+const LINE_RE = /PO\d+-(\d{3})\s+(.*?)\b([A-Z]{2,4})\/BDL\/(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)\/(\d+)\/(\d+(?:\.\d+)?)\s+(\d+)\s+\d{8}\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}\s*$/
+const GSM_RE = /(\d{2,3})\s*GSM/i
+
+// a ream's weight follows from its size, GSM and sheet count, so a GSM can be worked out
+// when the item text wraps oddly: kg = (w x h cm / 10000) x gsm x sheets / 1000
+const gsmFromWeight = (w, h, sheets, kg) => Math.round((kg * 1e7) / (w * h * sheets) / 5) * 5
+
+export function parsePurchaseOrder(lines) {
+  const out = { docDate: '', items: [], totalKg: null, shipTo: '', plant: '', billTo: '', checks: [] }
+  const text = lines.join('\n')
+  out.docDate = (/Document Date:\s*(\d{4}-\d{2}-\d{2})/.exec(text) || [])[1] || ''
+  out.plant = (/Plant Depot:\s*(.+)/.exec(text) || [])[1]?.trim() || ''
+  const tq = /Total Quantity \(kg\)\s*:\s*([\d,]+(?:\.\d+)?)/.exec(text)
+  out.totalKg = tq ? num(tq[1]) : null
+
+  const billLine = lines.find((l) => /Bill To Party Name:/.test(l)) || ''
+  out.billTo = ((/Bill To Party Name:\s*\d+\s*-\s*(.+?)(?:\s+Wholeseller|$)/.exec(billLine) || [])[1] || '').trim()
+
+  // ship-to name: the third column of the party block ("KALRA PAPER" then "IMPEX - NOIDA" on the next line)
+  const shipIdx = lines.findIndex((l) => /Ship To Party Name:/.test(l))
+  if (shipIdx >= 0) {
+    const first = (/Ship To Party Name:\s*\d+\s*-\s*(.+)$/.exec(lines[shipIdx]) || [])[1] || ''
+    const tokens = (lines[shipIdx + 1] || '').split(/\s+/).filter(Boolean)
+    const third = tokens.length >= 3 && tokens.length % 3 === 0 ? tokens.slice((tokens.length / 3) * 2).join(' ') : ''
+    out.shipTo = `${first} ${third.replace(/\s*-\s*.*$/, '')}`.replace(/\s+/g, ' ').trim()
+  }
+
+  // table lines. Item names wrap onto lines of their own ("JK ULTIMA HIGH" ... "BULK 400 GSM"), so any
+  // table line that is not an order line is attached to the nearest order line whose own text has no GSM.
+  const start = lines.findIndex((l) => /Order Line No/.test(l))
+  const end = lines.findIndex((l) => /Total Quantity/.test(l))
+  if (start < 0 || end < 0) return out
+  const rows = []
+  const extras = []
+  for (let i = start + 1; i < end; i++) {
+    const l = lines[i]
+    const m = LINE_RE.exec(l)
+    if (m) {
+      rows.push({
+        lineNo: m[1], own: m[2], mode: m[3], w: num(m[4]), h: num(m[5]), sheets: num(m[6]), reamWeight: num(m[7]),
+        packages: num(m[8]), qtyKg: num(m[9]), after: [], before: [], idx: i,
+      })
+    } else if (!/^(Route|Code)$/i.test(l.trim())) {
+      extras.push({ i, l })
+    }
+  }
+  for (const e of extras) {
+    const prev = [...rows].reverse().find((r) => r.idx < e.i)
+    const next = rows.find((r) => r.idx > e.i)
+    const prevOk = prev && !GSM_RE.test(prev.own) && !prev.after.some((a) => GSM_RE.test(a))
+    const nextOk = next && !GSM_RE.test(next.own)
+    if (prevOk && (!nextOk || e.i - prev.idx <= next.idx - e.i)) prev.after.push(e.l)
+    else if (nextOk) next.before.push(e.l)
+    else if (prev) prev.after.push(e.l)
+  }
+  for (const r of rows) {
+    r.text = [...r.before, r.own, ...r.after].join(' ').replace(/\s+/g, ' ').trim()
+    const g = GSM_RE.exec(r.text)
+    const computed = gsmFromWeight(r.w, r.h, r.sheets, r.reamWeight)
+    r.gsm = g ? Number(g[1]) : computed
+    r.gsmChecked = !g || Math.abs(r.gsm - computed) <= Math.max(10, r.gsm * 0.03)
+    const reams = r.qtyKg / r.reamWeight
+    r.reams = Math.round(reams * 1000) / 1000
+    r.size = `${r.w}*${r.h}`
+    out.items.push(r)
+  }
+
+  const sum = Math.round(out.items.reduce((s, r) => s + r.qtyKg, 0) * 100) / 100
+  out.checks.push({
+    ok: out.items.length > 0 && (out.totalKg === null || Math.abs(sum - out.totalKg) < 0.05),
+    text: out.items.length === 0
+      ? 'No item lines found in this PDF.'
+      : `${out.items.length} line${out.items.length === 1 ? '' : 's'}, ${sum.toLocaleString('en-IN')} kg${out.totalKg !== null ? ` (PDF total ${out.totalKg.toLocaleString('en-IN')} kg)` : ''}`,
+  })
+  return out
+}
+
+// product for one PDF line: size + GSM + ream weight decide it; the variety words only separate
+// products that otherwise tie (the PDF says "ULTIMA HIGH BULK", the product is "JK Ultima").
+export function matchPoLine(line, products) {
+  const q = parseSizePair(line.size)
+  const sameSize = (p) => sizeKey(p.size_cm) === sizeKey(line.size) || cmClose(p.size_cm, q, 0.3)
+  let c = products.filter((p) => Number(p.gsm) === line.gsm && sameSize(p))
+  const byWeight = c.filter((p) => Math.abs(Number(p.packet_weight) - line.reamWeight) <= 0.15)
+  if (byWeight.length) c = byWeight
+  else if (c.length) return { candidates: [], reason: `Size ${line.size} cm at ${line.gsm} GSM exists, but not with a ${line.reamWeight} kg packet. Weights that exist: ${[...new Set(c.map((p) => Number(p.packet_weight)))].join(', ')} kg.` }
+  if (c.length > 1) {
+    const t = letters(line.text)
+    const withWord = c.filter((p) => {
+      const v = letters(p.variety).replace(/^jk/, '')
+      return v && t.includes(v)
+    })
+    if (withWord.length) c = withWord
+  }
+  if (c.length === 0) {
+    const sizes = products.filter((p) => Number(p.gsm) === line.gsm).length
+    return { candidates: [], reason: sizes ? `No product at ${line.gsm} GSM in ${line.size} cm.` : `No product at ${line.gsm} GSM.` }
+  }
+  return { candidates: c, reason: null }
+}
+
+function cmClose(sizeCm, q, tol) {
+  const z = parseSizePair(sizeCm)
+  if (!z || !q) return false
+  const near = (a, b) => Math.abs(a - b) <= tol + 1e-9
+  return (near(z[0], q[0]) && near(z[1], q[1])) || (near(z[0], q[1]) && near(z[1], q[0]))
+}
