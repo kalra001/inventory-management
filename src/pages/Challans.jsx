@@ -80,7 +80,8 @@ export default function Challans() {
   const blockers = evaluated.flatMap((c) => c.lines).filter((l) => !['empty', 'ok'].includes(l.r.status)).length
   const missingNo = evaluated.filter((c) => c.lines.some((l) => l.r.status === 'ok') && !c.challan_no.trim()).length
   const totalPackets = okItems.reduce((s, x) => s + x.l.r.packets, 0)
-  const canReview = okItems.length > 0 && blockers === 0 && missingNo === 0 && !busy
+  const missingVehicle = evaluated.filter((c) => c.lines.some((l) => l.r.status === 'ok') && !c.vehicle.trim()).length
+  const canReview = okItems.length > 0 && blockers === 0 && missingNo === 0 && missingVehicle === 0 && !busy
 
   function patchChallan(cid, patch) {
     setChallans((cs) => cs.map((c) => (c.id === cid ? { ...c, ...patch } : c)))
@@ -213,6 +214,7 @@ export default function Challans() {
               </label>
             </div>
             {c.lines.some((l) => l.r.status === 'ok') && !c.challan_no.trim() && <p className="error qe-note">Enter the challan number.</p>}
+            {c.lines.some((l) => l.r.status === 'ok') && !c.vehicle.trim() && <p className="error qe-note">Enter the vehicle number.</p>}
 
             {c.lines.map((l) => (
               <div className="qe-line" key={l.id}>

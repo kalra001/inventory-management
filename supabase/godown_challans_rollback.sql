@@ -59,6 +59,8 @@ drop function if exists public.godown_submit_challan(date, jsonb);
 drop function if exists public.dispatch_challans(bigint[], text, date);
 drop function if exists public.cancel_challan_entry(bigint, boolean);
 
+drop trigger if exists challan_entries_follow_dispatch on public.dispatches;
+drop function if exists public.challan_entries_follow_dispatch();
 drop trigger if exists challan_entries_unlink_dispatch on public.dispatches;
 drop function if exists public.challan_entries_unlink_dispatch();
 drop table if exists public.challan_entries;
