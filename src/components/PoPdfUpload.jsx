@@ -39,7 +39,7 @@ export default function PoPdfUpload({ products, companies, sources, onFill }) {
       const b = letters(po.billTo)
       const company = companies.find((c) => b && (letters(c).includes(b) || b.includes(letters(c)))) || (b.includes('kalrapaper') ? companies.find((c) => letters(c).includes('kalrapaper')) : '') || ''
       const source = /QSC/i.test(po.plant) ? sources.find((s) => /QSC/i.test(s)) : /CPM/i.test(po.plant) ? sources.find((s) => /CPM/i.test(s)) : ''
-      onFill({ docDate: po.docDate, company: company || '', source: source || '', shipTo: po.shipTo, rows, issues, summary: po.checks[0]?.text, plant: po.plant })
+      onFill({ soNumber: po.soNumber, docDate: po.docDate, company: company || '', source: source || '', shipTo: po.shipTo, rows, issues, summary: po.checks[0]?.text, plant: po.plant })
     } catch (err) {
       setError(`Could not read this PDF: ${err.message || err}`)
     } finally {

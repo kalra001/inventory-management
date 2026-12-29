@@ -206,6 +206,7 @@ export default function PurchaseOrders() {
   function fillFromPdf(r) {
     setPoForm((f) => ({
       ...f,
+      so_number: r.soNumber || f.so_number,
       order_placed_date: r.docDate || f.order_placed_date,
       company: r.company || f.company,
       source: r.source || f.source,
@@ -213,8 +214,9 @@ export default function PurchaseOrders() {
     }))
     setItemRows(r.rows.map((row) => ({ ...emptyItemRow, ...row })))
     setFromPlanner(false)
-    setPdfIssues(r.issues)
-    setPrefillNote(`Read from the PDF: ${r.summary}. Plant: ${r.plant}. Check the company, source and ship-to, then enter the rates and discounts (they are not taken from the PDF). Nothing is saved until you click Create Purchase Order.`)
+    const dup = r.soNumber ? pos.find((p) => String(p.so_number ?? '').trim() === r.soNumber) : null
+    setPdfIssues(dup ? [...r.issues, `SO ${r.soNumber} is already in the app on ${dup.po_number}. Check before saving a second one.`] : r.issues)
+    setPrefillNote(`Read from the PDF: ${r.summary}${r.soNumber ? `, SO ${r.soNumber}` : ''}. Plant: ${r.plant}. Check the company, source and ship-to, then enter the rates and discounts (they are not taken from the PDF). Nothing is saved until you click Create Purchase Order.`)
   }
 
   function removeItemRow(index) {

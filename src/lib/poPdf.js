@@ -7,8 +7,8 @@ import { parseSizePair } from './sizeMatch'
 const num = (s) => Number(String(s).replace(/,/g, ''))
 const letters = (s) => String(s ?? '').toLowerCase().replace(/[^a-z]/g, '')
 
-// "PO2612109731-010 DUR/BDL/82.00X77.50/100/22.20 24 48109200 1598.40 111888.00"
-const LINE_RE = /PO\d+-(\d{3})\s+(.*?)\b([A-Z]{2,4})\/BDL\/(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)\/(\d+)\/(\d+(?:\.\d+)?)\s+(\d+)\s+\d{8}\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}\s*$/
+// "PO2612109731-010 DUR/BDL/82.00X77.50/100/22.20 24 48109200 1598.40 111888.00" (some POs end with a route code, e.g. SNDE03)
+const LINE_RE = /PO\d+-(\d{3})\s+(.*?)\b([A-Z]{2,4})\/BDL\/(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)\/(\d+)\/(\d+(?:\.\d+)?)\s+(\d+)\s+\d{8}\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}(?:\s+[A-Z0-9]{3,10})?\s*$/
 const GSM_RE = /(\d{2,3})\s*GSM/i
 
 // a ream's weight follows from its size, GSM and sheet count, so a GSM can be worked out
@@ -16,9 +16,10 @@ const GSM_RE = /(\d{2,3})\s*GSM/i
 const gsmFromWeight = (w, h, sheets, kg) => Math.round((kg * 1e7) / (w * h * sheets) / 5) * 5
 
 export function parsePurchaseOrder(lines) {
-  const out = { docDate: '', items: [], totalKg: null, shipTo: '', plant: '', billTo: '', checks: [] }
+  const out = { docDate: '', soNumber: '', items: [], totalKg: null, shipTo: '', plant: '', billTo: '', checks: [] }
   const text = lines.join('\n')
   out.docDate = (/Document Date:\s*(\d{4}-\d{2}-\d{2})/.exec(text) || [])[1] || ''
+  out.soNumber = (/Sale Order No:\s*(\d{6,})/.exec(text) || [])[1] || ''
   out.plant = (/Plant Depot:\s*(.+)/.exec(text) || [])[1]?.trim() || ''
   const tq = /Total Quantity \(kg\)\s*:\s*([\d,]+(?:\.\d+)?)/.exec(text)
   out.totalKg = tq ? num(tq[1]) : null
@@ -30,8 +31,13 @@ export function parsePurchaseOrder(lines) {
   const shipIdx = lines.findIndex((l) => /Ship To Party Name:/.test(l))
   if (shipIdx >= 0) {
     const first = (/Ship To Party Name:\s*\d+\s*-\s*(.+)$/.exec(lines[shipIdx]) || [])[1] || ''
+    // the next line holds the rest of each column: bill-to and wholesaler repeat ("IMPEX - NOIDA IMPEX - NOIDA"),
+    // so what follows the repeated part is the ship-to's rest
     const tokens = (lines[shipIdx + 1] || '').split(/\s+/).filter(Boolean)
-    const third = tokens.length >= 3 && tokens.length % 3 === 0 ? tokens.slice((tokens.length / 3) * 2).join(' ') : ''
+    let third = ''
+    for (let k = 1; k * 2 < tokens.length; k++) {
+      if (tokens.slice(0, k).join(' ') === tokens.slice(k, k * 2).join(' ')) { third = tokens.slice(k * 2).join(' '); break }
+    }
     out.shipTo = `${first} ${third.replace(/\s*-\s*.*$/, '')}`.replace(/\s+/g, ' ').trim()
   }
 
@@ -67,8 +73,10 @@ export function parsePurchaseOrder(lines) {
     r.text = [...r.before, r.own, ...r.after].join(' ').replace(/\s+/g, ' ').trim()
     const g = GSM_RE.exec(r.text)
     const computed = gsmFromWeight(r.w, r.h, r.sheets, r.reamWeight)
-    r.gsm = g ? Number(g[1]) : computed
-    r.gsmChecked = !g || Math.abs(r.gsm - computed) <= Math.max(10, r.gsm * 0.03)
+    // the item name can wrap as "JK ENDURA 250" / "GSM": a number ending the text before the order line is the GSM
+    const gb = g ? null : /(\d{3})\s*$/.exec(r.before.join(' '))
+    r.gsm = g ? Number(g[1]) : gb ? Number(gb[1]) : computed
+    r.gsmChecked = !(g || gb) || Math.abs(r.gsm - computed) <= Math.max(10, r.gsm * 0.03)
     const reams = r.qtyKg / r.reamWeight
     r.reams = Math.round(reams * 1000) / 1000
     r.size = `${r.w}*${r.h}`
@@ -94,6 +102,14 @@ export function matchPoLine(line, products) {
   const byWeight = c.filter((p) => Math.abs(Number(p.packet_weight) - line.reamWeight) <= 0.15)
   if (byWeight.length) c = byWeight
   else if (c.length) return { candidates: [], reason: `Size ${line.size} cm at ${line.gsm} GSM exists, but not with a ${line.reamWeight} kg packet. Weights that exist: ${[...new Set(c.map((p) => Number(p.packet_weight)))].join(', ')} kg.` }
+  if (c.length > 1) {
+    // the same size can exist turned round (63.5*91.4 and 91.5*63.5): the PDF's own order of sides wins
+    const sameWay = c.filter((p) => {
+      const z = parseSizePair(p.size_cm)
+      return z && q && Math.abs(z[0] - q[0]) <= 0.3 && Math.abs(z[1] - q[1]) <= 0.3
+    })
+    if (sameWay.length) c = sameWay
+  }
   if (c.length > 1) {
     const t = letters(line.text)
     const withWord = c.filter((p) => {
