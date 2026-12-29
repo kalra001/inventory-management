@@ -55,6 +55,7 @@ left join (
 grant select on public.stock_summary to authenticated;
 
 drop function if exists public.godown_open_holds(text[]);
+drop function if exists public.godown_available_products();
 drop function if exists public.godown_submit_challan(date, jsonb);
 drop function if exists public.dispatch_challans(bigint[], text, date);
 drop function if exists public.cancel_challan_entry(bigint, boolean);

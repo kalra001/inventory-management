@@ -32,6 +32,7 @@ export default function Challans() {
   const [date, setDate] = useState(todayStr())
   const [challans, setChallans] = useState(() => [mkChallan()])
   const [products, setProducts] = useState([])
+  const [available, setAvailable] = useState(null) // Set of product ids with stock left; null until known
   const [recent, setRecent] = useState([])
   const [stage, setStage] = useState('edit') // 'edit' | 'holds'
   const [holds, setHolds] = useState([])
@@ -52,6 +53,10 @@ export default function Challans() {
       .order('gsm')
       .order('product_id'))
     setProducts(data ?? [])
+    // products with nothing left are not offered. If the check fails (e.g. the database update is
+    // not installed yet) everything is offered and the database still refuses an empty product on save.
+    const { data: ids, error: availErr } = await supabase.rpc('godown_available_products')
+    setAvailable(!availErr && Array.isArray(ids) ? new Set(ids) : null)
   }
 
   async function loadRecent() {
@@ -66,11 +71,13 @@ export default function Challans() {
   }
 
   const byId = useMemo(() => new Map(products.map((p) => [p.product_id, p])), [products])
-  const productOptions = useMemo(() => products.map((p) => ({
-    value: p.product_id,
-    label: `${p.variety} · ${p.gsm} gsm · ${p.size_cm} cm · ${p.packet_weight} kg`,
-    row: p,
-  })), [products])
+  const productOptions = useMemo(() => products
+    .filter((p) => !available || available.has(p.product_id))
+    .map((p) => ({
+      value: p.product_id,
+      label: `${p.variety} · ${p.gsm} gsm · ${p.size_cm} cm · ${p.packet_weight} kg`,
+      row: p,
+    })), [products, available])
 
   const evaluated = useMemo(
     () => challans.map((c) => ({ ...c, lines: c.lines.map((l) => ({ ...l, r: evalLine(l, byId) })) })),
@@ -149,6 +156,7 @@ export default function Challans() {
     setHolds([])
     setAnswers({})
     loadRecent()
+    loadProducts()
   }
 
   // ---- hold questions ----
@@ -197,6 +205,8 @@ export default function Challans() {
     <div className="page">
       <h1>Challans</h1>
       <p className="hint">Enter one challan at a time: its number, the vehicle, and the items. Press Save, then enter the next one. The office bills them afterwards.</p>
+
+      {available && <p className="hint">Only products that have stock are listed. If a product you loaded is missing, tell the office.</p>}
 
       <div className="qe-top">
         <label className="qe-inline">Date <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>

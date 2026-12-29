@@ -202,6 +202,8 @@ declare
   v_from_by text;
   v_entry bigint;
   v_avail numeric;
+  v_left numeric;
+  v_label text;
   v_used bigint[] := '{}';
   n integer := 0;
 begin
@@ -230,6 +232,12 @@ begin
     if v_pk is null or v_pk <= 0 then raise exception 'Packets must be above 0 (challan %)', v_no; end if;
     if not exists (select 1 from public.products where product_id = v_prod) then
       raise exception 'Unknown product %', v_prod;
+    end if;
+    -- nothing left in the godown for this product (in stock minus what other pending challans already took)
+    select s.packets_in_stock - s.packets_pending_dispatch into v_left from public.stock_summary s where s.product_id = v_prod;
+    if coalesce(v_left, 0) <= 0 then
+      select concat_ws(' ', pr.variety, pr.gsm::text || ' gsm', pr.size_cm || ' cm') into v_label from public.products pr where pr.product_id = v_prod;
+      raise exception 'No stock is left of % (challan %). Check with the office before entering it.', v_label, v_no;
     end if;
 
     v_take := null;
@@ -274,6 +282,22 @@ begin
   return n;
 end;
 $$;
+
+-- godown: which products still have stock to send (ids only, no figures). A product with nothing
+-- left, or whose stock other pending challans have already taken, is not offered on the Challans page.
+create or replace function public.godown_available_products()
+returns text[]
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select coalesce(array_agg(product_id), '{}')
+  from public.stock_summary
+  where active and packets_in_stock - packets_pending_dispatch > 0
+$$;
+revoke all on function public.godown_available_products() from public, anon;
+grant execute on function public.godown_available_products() to authenticated;
 
 -- office: turn pending entries into real dispatches (one bill number for the lot)
 create or replace function public.dispatch_challans(p_entry_ids bigint[], p_bill text, p_date date default null)
