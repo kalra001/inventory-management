@@ -53,7 +53,7 @@ export function parseInvoice(lines) {
     if (m) {
       const tokens = m[11].trim().split(/\s+/)
       const gross = num(tokens[tokens.length - 1])
-      const d = /^(.+?)\s+(\d+(?:\.\d+)?)$/.exec(m[2].trim())
+      const d = /^(.+?)\s+(\d+(?:\.\d+)?)(?:\s*GSM)?$/i.exec(m[2].trim())
       const key = m[1]
       if (!byNo.has(key)) {
         const it = {
