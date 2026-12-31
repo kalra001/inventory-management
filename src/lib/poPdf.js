@@ -98,7 +98,8 @@ export function parsePurchaseOrder(lines) {
 // products that otherwise tie (the PDF says "ULTIMA HIGH BULK", the product is "JK Ultima").
 export function matchPoLine(line, products) {
   const q = parseSizePair(line.size)
-  const sameSize = (p) => sizeKey(p.size_cm) === sizeKey(line.size) || cmClose(p.size_cm, q, 0.3)
+  // the size must be exactly the PDF's (either way round); a near size (83.8 vs 84) is a different product
+  const sameSize = (p) => sizeKey(p.size_cm) === sizeKey(line.size)
   let c = products.filter((p) => Number(p.gsm) === line.gsm && sameSize(p))
   const byWeight = c.filter((p) => Math.abs(Number(p.packet_weight) - line.reamWeight) <= 0.15)
   if (byWeight.length) c = byWeight
@@ -107,7 +108,7 @@ export function matchPoLine(line, products) {
     // the same size can exist turned round (63.5*91.4 and 91.5*63.5): the PDF's own order of sides wins
     const sameWay = c.filter((p) => {
       const z = parseSizePair(p.size_cm)
-      return z && q && Math.abs(z[0] - q[0]) <= 0.3 && Math.abs(z[1] - q[1]) <= 0.3
+      return z && q && Math.abs(z[0] - q[0]) < 0.01 && Math.abs(z[1] - q[1]) < 0.01
     })
     if (sameWay.length) c = sameWay
   }
@@ -121,14 +122,7 @@ export function matchPoLine(line, products) {
   }
   if (c.length === 0) {
     const sizes = products.filter((p) => Number(p.gsm) === line.gsm).length
-    return { candidates: [], reason: sizes ? `No product at ${line.gsm} GSM in ${line.size} cm.` : `No product at ${line.gsm} GSM.` }
+    return { candidates: [], reason: sizes ? `No product at ${line.gsm} GSM in exactly ${line.size} cm.` : `No product at ${line.gsm} GSM.` }
   }
   return { candidates: c, reason: null }
-}
-
-function cmClose(sizeCm, q, tol) {
-  const z = parseSizePair(sizeCm)
-  if (!z || !q) return false
-  const near = (a, b) => Math.abs(a - b) <= tol + 1e-9
-  return (near(z[0], q[0]) && near(z[1], q[1])) || (near(z[0], q[1]) && near(z[1], q[0]))
 }
