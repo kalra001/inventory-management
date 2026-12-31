@@ -94,35 +94,44 @@ export function parsePurchaseOrder(lines) {
   return out
 }
 
-// product for one PDF line: size + GSM + ream weight decide it; the variety words only separate
-// products that otherwise tie (the PDF says "ULTIMA HIGH BULK", the product is "JK Ultima").
+// product for one PDF line. Nothing is guessed: variety, GSM, size (either way round) and packet weight must
+// all match one existing product exactly. If any of them does not, the line gets an error that says which
+// part is missing, so the product can be created first.
+const norm = (s) => letters(s).replace(/^jk/, '').replace(/highbulk/g, 'hibulk')
+
 export function matchPoLine(line, products) {
   const q = parseSizePair(line.size)
-  // the size must be exactly the PDF's (either way round); a near size (83.8 vs 84) is a different product
-  const sameSize = (p) => sizeKey(p.size_cm) === sizeKey(line.size)
-  let c = products.filter((p) => Number(p.gsm) === line.gsm && sameSize(p))
-  const byWeight = c.filter((p) => Math.abs(Number(p.packet_weight) - line.reamWeight) <= 0.15)
-  if (byWeight.length) c = byWeight
-  else if (c.length) return { candidates: [], reason: `Size ${line.size} cm at ${line.gsm} GSM exists, but not with a ${line.reamWeight} kg packet. Weights that exist: ${[...new Set(c.map((p) => Number(p.packet_weight)))].join(', ')} kg.` }
+  const t = norm(line.text)
+
+  // 1. variety: the product variety named in the line ("JK ENDURA" -> JK Endura). The longest name wins,
+  //    so "ULTIMA HIGH BULK" is the High Bulk variety and not plain Ultima.
+  const varieties = [...new Set(products.map((p) => norm(p.variety)).filter(Boolean))]
+  const named = varieties.filter((v) => t.includes(v))
+  const top = named.filter((v) => !named.some((o) => o !== v && o.includes(v)))
+  if (top.length === 0) return { candidates: [], reason: 'The variety in the item name does not match any product variety.' }
+  if (top.length > 1) return { candidates: [], reason: `The item name fits more than one variety (${top.join(', ')}).` }
+  const variety = top[0]
+  const ofVariety = products.filter((p) => norm(p.variety) === variety)
+  const label = ofVariety[0].variety
+
+  // 2. GSM and 3. size, both exact (the sides may be either way round)
+  const sizes = ofVariety.filter((p) => Number(p.gsm) === line.gsm)
+  if (sizes.length === 0) return { candidates: [], reason: `No ${label} product at ${line.gsm} GSM.` }
+  let c = sizes.filter((p) => sizeKey(p.size_cm) === sizeKey(line.size))
+  if (c.length === 0) return { candidates: [], reason: `No ${label} product at ${line.gsm} GSM in exactly ${line.size} cm.` }
+
+  // 4. packet weight
+  const byWeight = c.filter((p) => Math.abs(Number(p.packet_weight) - line.reamWeight) <= 0.10 + 1e-9)
+  if (byWeight.length === 0) return { candidates: [], reason: `${label} ${line.gsm} GSM ${line.size} cm exists, but not with a ${line.reamWeight} kg packet. Weights that exist: ${[...new Set(c.map((p) => Number(p.packet_weight)))].join(', ')} kg.` }
+  c = byWeight
+
+  // the same size can exist turned round (63.5*91.4 and 91.4*63.5): the PDF's own order of sides wins
   if (c.length > 1) {
-    // the same size can exist turned round (63.5*91.4 and 91.5*63.5): the PDF's own order of sides wins
     const sameWay = c.filter((p) => {
       const z = parseSizePair(p.size_cm)
       return z && q && Math.abs(z[0] - q[0]) < 0.01 && Math.abs(z[1] - q[1]) < 0.01
     })
     if (sameWay.length) c = sameWay
-  }
-  if (c.length > 1) {
-    const t = letters(line.text)
-    const withWord = c.filter((p) => {
-      const v = letters(p.variety).replace(/^jk/, '')
-      return v && t.includes(v)
-    })
-    if (withWord.length) c = withWord
-  }
-  if (c.length === 0) {
-    const sizes = products.filter((p) => Number(p.gsm) === line.gsm).length
-    return { candidates: [], reason: sizes ? `No product at ${line.gsm} GSM in exactly ${line.size} cm.` : `No product at ${line.gsm} GSM.` }
   }
   return { candidates: c, reason: null }
 }

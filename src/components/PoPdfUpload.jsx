@@ -29,7 +29,7 @@ export default function PoPdfUpload({ products, companies, sources, onFill }) {
         const where = `Line ${Number(it.lineNo)} (${it.size} cm, ${it.gsm} GSM, ${it.reamWeight} kg, ${it.qtyKg} kg)`
         if (candidates.length === 1) return { product_id: candidates[0].product_id, ordered_qty_kg: String(it.qtyKg) }
         if (candidates.length > 1) issues.push(`${where}: more than one product fits (${candidates.map((p) => p.product_id).join(', ')}). Choose the product.`)
-        else issues.push(`${where}: ${reason} Add the product first, then upload again.`)
+        else issues.push(`${where}: ${reason} Create the product first, then upload again.`)
         return { product_id: '', ordered_qty_kg: String(it.qtyKg) }
       })
       po.items.forEach((it) => {
