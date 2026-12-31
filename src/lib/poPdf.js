@@ -7,8 +7,9 @@ import { parseSizePair } from './sizeMatch'
 const num = (s) => Number(String(s).replace(/,/g, ''))
 const letters = (s) => String(s ?? '').toLowerCase().replace(/[^a-z]/g, '')
 
-// "PO2612109731-010 DUR/BDL/82.00X77.50/100/22.20 24 48109200 1598.40 111888.00" (some POs end with a route code, e.g. SNDE03)
-const LINE_RE = /PO\d+-(\d{3})\s+(.*?)\b([A-Z]{2,4})\/BDL\/(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)\/(\d+)\/(\d+(?:\.\d+)?)\s+(\d+)\s+\d{8}\s+([\d,]+\.\d{2})\s+[\d,]+\.\d{2}(?:\s+[A-Z0-9]{3,10})?\s*$/
+// "PO2612109731-010 DUR/BDL/82.00X77.50/100/22.20 24 48109200 1598.40 111888.00" (some POs end with a route code, e.g. SNDE03,
+// and some have an FSC type word, e.g. "None", between the HSN code and the quantity)
+const LINE_RE = /PO\d+-(\d{3})\s+(.*?)\b([A-Z]{2,4})\/BDL\/(\d+(?:\.\d+)?)X(\d+(?:\.\d+)?)\/(\d+)\/(\d+(?:\.\d+)?)\s+(\d+)\s+\d{8}\s+(?:[A-Za-z][A-Za-z0-9 ./%-]*?\s+)?([\d,]+\.\d{2})\s+[\d,]+\.\d{2}(?:\s+[A-Z0-9]{3,10})?\s*$/
 const GSM_RE = /(\d{2,3})\s*GSM/i
 
 // a ream's weight follows from its size, GSM and sheet count, so a GSM can be worked out
